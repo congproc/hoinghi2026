@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-11-22-word55">
+<meta name="build" content="2026-11-30-title-sub">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -136,6 +136,8 @@ body.idle-cursor { cursor: none; }
 .enter .idle-name { animation: name-wipe 1s .05s cubic-bezier(.65, 0, .2, 1) both, breathe 6s 1.4s ease-in-out infinite; }
 .leave { animation: leave .22s cubic-bezier(.4, 0, 1, 1) both; }
 .enter .guest-title { animation: rise .7s .22s cubic-bezier(.16, 1, .3, 1) both; }
+.guest-sub { margin: .5vh 0 0; color: var(--ink-2, #b8c7d9); font-weight: 500; font-size: calc(clamp(14px, 1.6vw, 38px) * var(--is, 1)); line-height: 1.3; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.enter .guest-sub { animation: rise .7s .3s cubic-bezier(.16, 1, .3, 1) both; }
 .enter .readout .cell { animation: rise .7s .34s cubic-bezier(.16, 1, .3, 1) both; }
 .enter .readout .cell:nth-child(2) { animation-delay: .42s; }
 .enter .readout .cell:nth-child(3) { animation-delay: .5s; }
@@ -559,6 +561,9 @@ body.idle-cursor .ctl { opacity: 0; }
 
   var state = { seq: -1, queue: [], feed: [], showing: false, first: true, failures: 0, totals: null, shown: 0, latency: null };
 
+  // title = "official title" + optional "\nKiêm …" subline (one Firebase field; other pages just show it on one line)
+  function tMain(t) { t = String(t || ''); var i = t.indexOf('\n'); return (i < 0 ? t : t.slice(0, i)).trim(); }
+  function tSub(t) { t = String(t || ''); var i = t.indexOf('\n'); return i < 0 ? '' : t.slice(i + 1).replace(/\s+/g, ' ').trim(); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -962,7 +967,8 @@ body.idle-cursor .ctl { opacity: 0; }
         '<div class="portrait" aria-hidden="true"><div class="ini">' + esc(initials(a.name)) + '</div>' +
           (a.photo ? '<img alt="" referrerpolicy="no-referrer">' : '') + '<div class="scan"></div></div>' +
         '<div class="ginfo">' +
-          (a.title ? '<p class="guest-title">' + esc(a.title) + '</p>' : '') +
+          (tMain(a.title) ? '<p class="guest-title">' + esc(tMain(a.title)) + '</p>' : '') +
+          (tSub(a.title) ? '<p class="guest-sub">' + esc(tSub(a.title)) + '</p>' : '') +
           (a.unit ? '<div class="cell unitcell ' + esc(a.group) + '"><div class="k">Đơn vị</div><div class="v">' + esc(unitLabel(a.unit)) + '</div></div>' : '') +
           uprogHtml(a) + chipsHtml(a) + wordHtml(a) +
         '</div>' +
@@ -1099,7 +1105,7 @@ body.idle-cursor .ctl { opacity: 0; }
       var a = it.a, isNew = !firstRender && !(String(it.n) in before);
       var anim = firstRender ? 'animation-delay:' + (.55 + i * .07) + 's' : (isNew ? '' : 'animation:none');
       return '<li data-n="' + it.n + '"' + (i === 0 ? ' class="first"' : '') + ' style="' + anim + '"><span class="idx">#' + pad(it.n, 3) + '</span>' +
-        '<span><div class="n">' + esc(a.name) + '</div><div class="t">' + esc([a.title, unitLabel(a.unit)].filter(Boolean).join(' · ')) + '</div></span>' +
+        '<span><div class="n">' + esc(a.name) + '</div><div class="t">' + esc([tMain(a.title), unitLabel(a.unit)].filter(Boolean).join(' · ')) + '</div></span>' +
         '<time>' + hhmm(a.at) + '</time></li>';
     }).join('');
     fitFeed();
@@ -1180,6 +1186,8 @@ body.idle-cursor .ctl { opacity: 0; }
   var DEMO_PHOTO = /[?&]photo=1\b/.test(location.search), DEMO_LONG = /[?&]long=1\b/.test(location.search);
   var LONG = [
     { name: 'Võ Văn An', title: 'Chuyên viên', unit: 'P. Kế Toán' },
+    { name: 'Trần Minh Khang', title: 'Phó Giám đốc\nKiêm Giám đốc Chi nhánh Nghệ An, Phó Giám đốc Chi nhánh Hà Nội', unit: 'Khối Du Lịch Nước Ngoài' },
+    { name: 'Lê Hoàng Phúc', title: 'Phó phòng Kinh Doanh Khách Đoàn\nKiêm Trưởng phòng Du Lịch Nước Ngoài Chi nhánh Tiền Giang và Vĩnh Long', unit: 'Khối Du Lịch Nước Ngoài' },
     { name: 'Đặng Ngọc Phượng Thuyên', title: 'Phó Phòng (quản lý điều hành)', unit: 'P. Kinh Doanh Khách Lẻ và Trực Tuyến' },
     { name: 'NGUYỄN HUỲNH QUỐC KHÁNH', title: 'Phó Giám Đốc (kiêm nhiệm)', unit: 'STN - Saigontourist Travel Nha Trang' },
     { name: 'Nguyễn Hoàng Thiên Phương Anh Thư Khánh', title: 'Phó Tổng Giám đốc phụ trách Kinh doanh và Phát triển thị trường quốc tế', unit: 'Khối Du Lịch Nội Địa và Đường Bộ Quốc Tế' },
