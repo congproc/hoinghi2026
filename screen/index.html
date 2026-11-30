@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-11-30-title-layout">
+<meta name="build" content="2026-11-30-title-calm">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -470,28 +470,24 @@ body.idle-cursor .ctl { opacity: 0; }
 }
 .lite .scan, .lite .sweepl, .lite .pgrid, .lite .prings, .lite .guest-name::after { display: none; }
 
-/* ---------- layout v4: the title is the second thing people read after the name ----------
-   Title: one fixed, large size (--ts only drops as the very last resort). "Kiêm …" sits under it, smaller and dimmer.
-   Everything below the rule (unit, unit progress, chips, word) is secondary and is what --is shrinks first.
-   No photo: a compact monogram instead of a tall empty frame, so the title gets the width. */
-.gwrap:not(.idle) .ginfo .guest-title { font-size: calc(clamp(22px, 3.05vw, 76px) * var(--ts, 1)); font-weight: 700; line-height: 1.24; color: #fff; letter-spacing: -0.005em; -webkit-line-clamp: 2; }
-.gwrap:not(.idle) .ginfo .guest-sub { font-size: calc(clamp(15px, 1.75vw, 44px) * var(--ts, 1)); font-weight: 500; color: #9fd8f5; margin-top: .9vh; line-height: 1.3; }
-.ginfo .tblock { padding-bottom: 2.2vh; border-bottom: 1px solid var(--line); position: relative; }
-.ginfo .tblock::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 12%; height: 3px; background: var(--yellow); }
-.ginfo .details { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.2vh 2.4vw; align-items: end; margin-top: 2.2vh; }
-.ginfo .details > * { margin-top: 0; min-width: 0; }
-.ginfo .details > :only-child { grid-column: 1 / -1; }
-.ginfo .unitcell .v { font-size: calc(clamp(15px, 1.75vw, 42px) * var(--is, 1)); }
-.uprog .k, .ginfo .unitcell .k { font-size: calc(clamp(10px, .9vw, 22px) * var(--is, 1)); }
-.uprog .n { font-size: calc(clamp(14px, 1.6vw, 38px) * var(--is, 1)); }
-.ginfo .chips { margin-top: 2.2vh; }
-.ginfo .word { margin-top: 1.6vh; font-size: calc(clamp(13px, 1.45vw, 34px) * var(--is, 1)); }
-.gwrap.nophoto { gap: 2.4vw; align-items: center; }
-.gwrap.nophoto .portrait { height: auto; width: clamp(90px, 9.5vw, 230px); aspect-ratio: 1; align-self: flex-start; margin-top: .4vh; }
-.gwrap.nophoto .portrait .ini { font-size: clamp(32px, 4.2vw, 100px); }
-.gwrap.nophoto .portrait .scan { height: 30%; }
-.enter .guest-sub { animation-delay: .32s; }
-.enter .details { animation: rise .7s .42s cubic-bezier(.16, 1, .3, 1) both; }
+/* ---------- layout v4: one calm column — title, its "Kiêm …" line, then one unit block ----------
+   Title: fixed size (--ts only drops as the very last resort); "Kiêm …" directly beneath in the same family, smaller and dimmer.
+   Unit name and how many of the unit are here form ONE block behind one coloured rule. Greetings/word follow at a steady rhythm.
+   Everything after the title is what --is shrinks first. Portrait keeps its full size. */
+.gwrap:not(.idle) .ginfo .guest-title { font-size: calc(clamp(20px, 2.75vw, 66px) * var(--ts, 1)); font-weight: 700; line-height: 1.24; color: #fff; -webkit-line-clamp: 2; }
+.gwrap:not(.idle) .ginfo .guest-sub { font-size: calc(clamp(14px, 1.6vw, 38px) * var(--ts, 1)); font-weight: 500; color: var(--ink-2); margin-top: .7vh; line-height: 1.3; }
+.ginfo .details { margin-top: 2.6vh; border-left: 3px solid var(--sky); padding: .3vh 0 .4vh 1vw; }
+.ginfo .details.branch { border-left-color: var(--yellow); }
+.ginfo .details .unitcell, .ginfo .details .uprog { margin: 0; border: 0; padding: 0; }
+.ginfo .details .unitcell .v { font-size: calc(clamp(15px, 1.75vw, 42px) * var(--is, 1)); -webkit-line-clamp: 2; }
+.ginfo .details .uprog { margin-top: 1vh; }
+.ginfo .details .uprog .row2 { margin-top: 0; }
+.ginfo .details .uprog .n { font-size: calc(clamp(13px, 1.35vw, 32px) * var(--is, 1)); color: var(--ink-2); }
+.ginfo .details .uprog .n span { font-family: var(--font); font-size: .82em; color: var(--ink-3); margin-left: .5em; letter-spacing: 0; }
+.ginfo .unitcell .k { font-size: calc(clamp(10px, .9vw, 22px) * var(--is, 1)); }
+.ginfo .chips { margin-top: 2.4vh; }
+.ginfo .word { margin-top: 1.8vh; font-size: calc(clamp(13px, 1.5vw, 36px) * var(--is, 1)); }
+.enter .details { animation: rise .7s .36s cubic-bezier(.16, 1, .3, 1) both; }
 </style>
 </head>
 <body>
@@ -968,14 +964,14 @@ body.idle-cursor .ctl { opacity: 0; }
     el.appendChild(sp); var w = sp.getBoundingClientRect().width; el.removeChild(sp);
     return w;
   }
-  function oneLine(el, s) { return textW(el, s) <= el.clientWidth + 1; }
+  function oneLine(el, s) { return textW(el, s) <= el.clientWidth - 2; } // small margin: sub-pixel rounding must not wrap a line that "fits"
   function fitTitles() {
     var info = document.querySelector('#spotInner .gwrap:not(.idle) .ginfo'); if (!info) return;
     [['.guest-title', titleBreaks], ['.guest-sub', subBreaks]].forEach(function (x) {
       var el = info.querySelector(x[0]); if (!el) return;
       var t = el.getAttribute('data-raw') || el.textContent;
       el.style.removeProperty('font-size'); el.textContent = t;
-      if (oneLine(el, t)) return;
+      if (lineCount(el) <= 1) return; // the browser itself keeps it on one line
       var c = x[1](t);
       for (var i = 0; i < c.length; i++) {
         if (oneLine(el, c[i][0]) && oneLine(el, c[i][1])) { el.innerHTML = esc(c[i][0]) + '<br>' + esc(c[i][1]); return; }
@@ -1000,10 +996,11 @@ body.idle-cursor .ctl { opacity: 0; }
     g = 0; while (over() && sc > 0.45 && g++ < 10) setIs(sc * 0.95);
     g = 0; while (!over() && sc < 1 && g++ < 12) { var prev = sc; setIs(Math.min(1, sc * 1.03)); if (over()) { setIs(prev); break; } } // give back what the title step freed
   }
-  addEventListener('resize', function () { if (state.showing) { fitGuest(); fitTitles(); fitInfo(); fitTitles(); } });
+  function fitAll() { if (state.showing) { fitGuest(); fitTitles(); fitInfo(); fitTitles(); } }
+  addEventListener('resize', fitAll);
   if (document.fonts) {
-    if (document.fonts.ready) document.fonts.ready.then(function () { if (state.showing) fitGuest(); });
-    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (state.showing) fitGuest(); }); // a face that loads late changes the text width
+    if (document.fonts.ready) document.fonts.ready.then(fitAll);
+    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitAll); // a face that loads late changes the text width (name AND title lines)
   }
   var nextPhoto = null;
   function preloadNextPhoto() {
@@ -1019,7 +1016,7 @@ body.idle-cursor .ctl { opacity: 0; }
     if (!tot || !a.unit) return '';
     var seg = Math.min(tot, 24), on = Math.max(1, Math.round(Math.min(arr, tot) / tot * seg)), cells = '';
     for (var i = 0; i < seg; i++) cells += '<i' + (i < on ? ' class="on" style="--k:' + i + '"' : '') + '></i>';
-    return '<div class="uprog ' + esc(a.group) + '"><div class="k">Đơn vị đã có mặt</div><div class="row2"><div class="bar" style="grid-template-columns:repeat(' + seg + ',1fr)">' + cells + '</div><div class="n"><b>' + arr + '</b> / ' + tot + '</div></div></div>';
+    return '<div class="uprog ' + esc(a.group) + '"><div class="row2"><div class="bar" style="grid-template-columns:repeat(' + seg + ',1fr)">' + cells + '</div><div class="n"><b>' + arr + '</b> / ' + tot + '<span>đã có mặt</span></div></div></div>';
   }
   function chipsHtml(a) {
     var t = [], ci = 0;
@@ -1039,7 +1036,7 @@ body.idle-cursor .ctl { opacity: 0; }
       '<div class="kicker">Chào mừng ' + esc(addr(a.gender)) + '</div>' +
       '<div class="guest-name">' + esc(a.name) + '</div>';
     el.innerHTML =
-      '<div class="gwrap' + (a.photo ? '' : ' nophoto') + '">' +
+      '<div class="gwrap">' +
         '<div class="portrait" aria-hidden="true"><div class="ini">' + esc(initials(a.name)) + '</div>' +
           (a.photo ? '<img alt="" referrerpolicy="no-referrer">' : '') + '<div class="scan"></div></div>' +
         '<div class="ginfo">' +
@@ -1047,7 +1044,7 @@ body.idle-cursor .ctl { opacity: 0; }
             (tMain(a.title) ? '<p class="guest-title" data-raw="' + esc(tMain(a.title)) + '">' + esc(tMain(a.title)) + '</p>' : '') +
             (tSub(a.title) ? '<p class="guest-sub" data-raw="' + esc(tSub(a.title)) + '">' + esc(tSub(a.title)) + '</p>' : '') +
           '</div>' : '') +
-          '<div class="details">' +
+          '<div class="details ' + esc(a.group) + '">' +
             (a.unit ? '<div class="cell unitcell ' + esc(a.group) + '"><div class="k">Đơn vị</div><div class="v">' + esc(unitLabel(a.unit)) + '</div></div>' : '') +
             uprogHtml(a) +
           '</div>' +
