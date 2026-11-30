@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-11-30-real-test">
+<meta name="build" content="2026-11-30-title-break">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -919,12 +919,53 @@ body.idle-cursor .ctl { opacity: 0; }
       while (size > floor * 0.7 && (hero.scrollHeight > maxH || nm.scrollWidth > nm.clientWidth + 1) && guard++ < 30) { size *= 0.94; nm.style.setProperty('--nm', size.toFixed(1) + 'px'); }
     }
   }
+  // Titles may take 2 lines but never 3, and the second line starts at a natural point:
+  // before the unit part ("Khối …" / "Chi nhánh …"), before "và", right after the role, or at " - ".
+  // The "Kiêm …" line breaks after a comma that separates two posts, before "và" or before "Chi nhánh". No fitting point -> normal balanced wrap.
+  // Last resort: shrink that line's font until it fits in 2 lines.
+  var ROLE_RE = /^((?:Phó |Quyền )?(?:Tổng )?(?:Giám đốc|Trưởng phòng|Phó phòng|Kế toán trưởng|Tổ trưởng|Chủ tịch HĐTV|Kiểm soát viên))\s+(.+)$/;
+  function titleBreaks(t) {
+    var c = [], m;
+    if ((m = /^(.+?)\s+(?:-\s+)?((?:Khối|Chi nhánh)\s.+)$/.exec(t))) c.push([m[1], m[2]]);
+    var k = t.lastIndexOf(' và '); if (k > 0) c.push([t.slice(0, k), t.slice(k + 1)]);
+    if ((m = ROLE_RE.exec(t))) c.push([m[1], m[2]]);
+    k = t.indexOf(' - '); if (k > 0) c.push([t.slice(0, k) + ' -', t.slice(k + 3)]);
+    return c;
+  }
+  function subBreaks(t) {
+    var c = [], k = t.indexOf(', ');
+    if (k > 0 && ROLE_RE.test(t.slice(k + 2))) c.push([t.slice(0, k + 1), t.slice(k + 2)]); // only between two posts, not inside "Tiền Giang, Long An"
+    k = t.lastIndexOf(' và '); if (k > 0) c.push([t.slice(0, k), t.slice(k + 1)]);
+    k = t.lastIndexOf(' Chi nhánh '); if (k > 0) c.push([t.slice(0, k), t.slice(k + 1)]);
+    return c;
+  }
+  function lineCount(el) { return Math.round(el.scrollHeight / (parseFloat(getComputedStyle(el).lineHeight) || 1)); }
+  function oneLine(el, s) {
+    var sp = document.createElement('span'); sp.style.whiteSpace = 'nowrap'; sp.textContent = s;
+    el.appendChild(sp); var w = sp.getBoundingClientRect().width; el.removeChild(sp);
+    return w <= el.clientWidth + 1;
+  }
+  function fitTitles() {
+    var info = document.querySelector('#spotInner .gwrap:not(.idle) .ginfo'); if (!info) return;
+    [['.guest-title', titleBreaks], ['.guest-sub', subBreaks]].forEach(function (x) {
+      var el = info.querySelector(x[0]); if (!el) return;
+      var t = el.getAttribute('data-raw') || el.textContent;
+      el.style.removeProperty('font-size'); el.textContent = t;
+      if (oneLine(el, t)) return;
+      var c = x[1](t);
+      for (var i = 0; i < c.length; i++) {
+        if (oneLine(el, c[i][0]) && oneLine(el, c[i][1])) { el.innerHTML = esc(c[i][0]) + '<br>' + esc(c[i][1]); return; }
+      }
+      var fs = parseFloat(getComputedStyle(el).fontSize), g = 0;
+      while (lineCount(el) > 2 && g++ < 12) { fs *= 0.94; el.style.fontSize = fs.toFixed(1) + 'px'; }
+    });
+  }
   function fitInfo() {
     var el = $('spotInner'), info = el.querySelector('.ginfo'); if (!info) return;
     var sc = 1, g = 0; el.style.setProperty('--is', 1);
     while (info.offsetHeight > el.clientHeight - 2 && sc > 0.5 && g++ < 14) { sc *= 0.94; el.style.setProperty('--is', sc.toFixed(3)); }
   }
-  addEventListener('resize', function () { if (state.showing) { fitGuest(); fitInfo(); } });
+  addEventListener('resize', function () { if (state.showing) { fitGuest(); fitTitles(); fitInfo(); fitTitles(); } });
   if (document.fonts) {
     if (document.fonts.ready) document.fonts.ready.then(function () { if (state.showing) fitGuest(); });
     if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (state.showing) fitGuest(); }); // a face that loads late changes the text width
@@ -967,13 +1008,13 @@ body.idle-cursor .ctl { opacity: 0; }
         '<div class="portrait" aria-hidden="true"><div class="ini">' + esc(initials(a.name)) + '</div>' +
           (a.photo ? '<img alt="" referrerpolicy="no-referrer">' : '') + '<div class="scan"></div></div>' +
         '<div class="ginfo">' +
-          (tMain(a.title) ? '<p class="guest-title">' + esc(tMain(a.title)) + '</p>' : '') +
-          (tSub(a.title) ? '<p class="guest-sub">' + esc(tSub(a.title)) + '</p>' : '') +
+          (tMain(a.title) ? '<p class="guest-title" data-raw="' + esc(tMain(a.title)) + '">' + esc(tMain(a.title)) + '</p>' : '') +
+          (tSub(a.title) ? '<p class="guest-sub" data-raw="' + esc(tSub(a.title)) + '">' + esc(tSub(a.title)) + '</p>' : '') +
           (a.unit ? '<div class="cell unitcell ' + esc(a.group) + '"><div class="k">Đơn vị</div><div class="v">' + esc(unitLabel(a.unit)) + '</div></div>' : '') +
           uprogHtml(a) + chipsHtml(a) + wordHtml(a) +
         '</div>' +
       '</div>';
-    fitGuest(); fitInfo();
+    fitGuest(); fitTitles(); fitInfo(); fitTitles();
     var img = el.querySelector('.portrait img');
     if (img) {
       img.onload = function () { img.classList.add('ready'); };
