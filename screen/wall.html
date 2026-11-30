@@ -109,8 +109,9 @@
 
   var stage = $('stage'), f = $('f'), pan = { x: 0, y: 0 };
   // sample test run = the screen's own ?demo=1 mode: fake guests generated in the browser, nothing is read from or written to the real data
-  var DEMO_KEYS = ['demo', 'photo', 'extras', 'show', 'only', 'long'];
-  var DEMO_SET = { demo: '1', photo: '1', extras: '1', show: 'first,years,bday,act,word' };
+  var DEMO_KEYS = ['demo', 'photo', 'extras', 'show', 'only', 'long', 'real'];
+  // real=1: real attendees when the wall is opened from the admin server (/site/screen/wall.html); made-up guests elsewhere
+  var DEMO_SET = { demo: '1', real: '1', photo: '1', extras: '1', show: 'first,years,bday,act,word' };
   function loadScreen() {
     var inner = new URLSearchParams(location.search); OWN.forEach(function (k) { inner.delete(k); });
     f.src = './?' + inner.toString();
@@ -119,7 +120,7 @@
     $('bTest').classList.toggle('on', on);
     $('bTest').textContent = on ? '■ Dừng thử · về dữ liệu thật' : '▶ Chạy thử dữ liệu mẫu';
     $('bTest').setAttribute('aria-pressed', String(on));
-    $('testNote').textContent = on ? 'khách mẫu, không ghi dữ liệu' : '';
+    $('testNote').textContent = on ? (/^\/site\//.test(location.pathname) ? 'khách thật từ danh sách, không ghi dữ liệu' : 'khách mẫu, không ghi dữ liệu') : '';
   }
   function setTest(on) {
     var p = new URLSearchParams(location.search);

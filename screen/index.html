@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-11-30-title-sub">
+<meta name="build" content="2026-11-30-real-test">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -1157,13 +1157,35 @@ body.idle-cursor .ctl { opacity: 0; }
 
   /* ---------- demo (?demo=1) ---------- */
   var demo = null;
-  function demoApi(b) {
+  // &real=1: the sample run uses the real roster from the admin server (/api/test-roster, only there; screen fields, no phones).
+  // Elsewhere (GitHub Pages) the request fails and the run falls back to made-up guests.
+  var realRoster = null, realQueue = null;
+  var rosterReady = /[?&]real=1\b/.test(location.search) && window.fetch
+    ? fetch('/api/test-roster', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.length) { realRoster = j; realQueue = shuffle(j.slice()); } })
+      .catch(function () {})
+    : Promise.resolve();
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var k = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[k]; a[k] = t; } return a; }
+  function nextArrival(at) {
+    if (!realQueue) return fakeArrival(at);
+    var p = realQueue.shift(), a = { at: at };
+    if (!p) return null;
+    ['name', 'title', 'gender', 'unit', 'group', 'photo', 'first', 'since', 'bday', 'act', 'word'].forEach(function (k) { if (p[k] !== undefined) a[k] = p[k]; });
+    return a;
+  }
+  function demoApi(b) { return rosterReady.then(function () { return demoApi2(b); }); }
+  function demoApi2(b) {
     if (!demo) {
-      demo = { list: [], reg: 132, regC: 73, regB: 59 };
-      for (var i = 0; i < 38; i++) demo.list.push(fakeArrival(Date.now() - (40 - i) * 60000));
+      var R = realRoster;
+      demo = R ? { list: [], reg: R.length, regC: R.filter(function (x) { return x.group === 'company'; }).length, regB: R.filter(function (x) { return x.group === 'branch'; }).length, ut: {} }
+               : { list: [], reg: 132, regC: 73, regB: 59, ut: null };
+      if (R) R.forEach(function (x) { if (x.unit) demo.ut[x.unit] = (demo.ut[x.unit] || 0) + 1; });
+      var add = function (at) { var a = nextArrival(at); if (a) demo.list.push(a); };
+      for (var i = 0; i < Math.min(38, demo.reg); i++) add(Date.now() - (40 - i) * 60000);
       setInterval(function () {
-        if (demo.list.length < demo.reg) demo.list.push(fakeArrival(Date.now()));
-        if (demo.list.length < demo.reg && Math.random() < 0.3) demo.list.push(fakeArrival(Date.now()));
+        if (demo.list.length < demo.reg) add(Date.now());
+        if (demo.list.length < demo.reg && Math.random() < 0.3) add(Date.now());
       }, 4000);
     }
     return new Promise(function (resolve) {
@@ -1173,7 +1195,7 @@ body.idle-cursor .ctl { opacity: 0; }
         var n = demo.list.length, s = Number(b.since);
         if (!(s >= 0) || s > n) s = Math.max(0, n - 12);
         var c = function (g) { return demo.list.filter(function (x) { return x.group === g; }).length; };
-        var ua = {}, ut = {}; FU.forEach(function (u) { ut[u] = 9; }); LONG.forEach(function (x) { ut[x.unit] = 9; }); demo.list.forEach(function (x) { ua[x.unit] = (ua[x.unit] || 0) + 1; });
+        var ua = {}, ut = demo.ut || {}; if (!demo.ut) { FU.forEach(function (u) { ut[u] = 9; }); LONG.forEach(function (x) { ut[x.unit] = 9; }); } demo.list.forEach(function (x) { ua[x.unit] = (ua[x.unit] || 0) + 1; });
         resolve({ seq: n, registered: demo.reg, registeredCompany: demo.regC, registeredBranch: demo.regB, arrived: n, arrivedCompany: c('company'), arrivedBranch: c('branch'), arrivals: demo.list.slice(s), from: s, at: Date.now(), unitArr: ua, unitTotals: ut });
       }, 300);
     });
