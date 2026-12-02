@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-11-30-title-calm">
+<meta name="build" content="2026-12-02-test-first">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -1241,9 +1241,18 @@ body.idle-cursor .ctl { opacity: 0; }
   var rosterReady = /[?&]real=1\b/.test(location.search) && window.fetch
     ? fetch('/api/test-roster', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.length) { realRoster = j; realQueue = shuffle(j.slice()); } })
+      .then(function (j) { if (j && j.length) { realRoster = j; realQueue = putFirst(shuffle(j.slice())); } })
       .catch(function () {})
     : Promise.resolve();
+  // &first=CODE[,CODE…]: those guests are the first new arrivals after the opening batch, so their card comes up within seconds.
+  var FIRST = (new URLSearchParams(location.search).get('first') || '').toUpperCase().split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  function putFirst(q) {
+    if (!FIRST.length) return q;
+    var pick = [];
+    FIRST.forEach(function (c) { for (var i = 0; i < q.length; i++) if (q[i].id === c) { pick.push(q.splice(i, 1)[0]); break; } });
+    var at = Math.min(38, q.length);
+    return q.slice(0, at).concat(pick, q.slice(at));
+  }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var k = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[k]; a[k] = t; } return a; }
   function nextArrival(at) {
     if (!realQueue) return fakeArrival(at);

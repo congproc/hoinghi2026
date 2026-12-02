@@ -110,6 +110,7 @@
   var stage = $('stage'), f = $('f'), pan = { x: 0, y: 0 };
   // sample test run = the screen's own ?demo=1 mode: fake guests generated in the browser, nothing is read from or written to the real data
   var DEMO_KEYS = ['demo', 'photo', 'extras', 'show', 'only', 'long', 'real'];
+  // first=CODE is kept across start/stop: in a test run that guest is the first new arrival (see the screen's putFirst)
   // real=1: real attendees when the wall is opened from the admin server (/site/screen/wall.html); made-up guests elsewhere
   var DEMO_SET = { demo: '1', real: '1', photo: '1', extras: '1', show: 'first,years,bday,act,word' };
   function loadScreen() {
