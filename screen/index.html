@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-02-header-2027">
+<meta name="build" content="2026-12-02-header-big">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -59,6 +59,7 @@ body.idle-cursor { cursor: none; }
 .logo { width: 4.2vw; min-width: 46px; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 0 24px rgba(95,211,255,.45); flex: none; }
 .top h1 { margin: 0; font-size: clamp(14px, 1.45vw, 30px); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1.2; white-space: pre-line; } /* title is two lines; admin override: " | " = line break */
 .top .sub { color: var(--ink-3); font-family: var(--mono); font-size: clamp(10px, .8vw, 16px); letter-spacing: .08em; text-transform: uppercase; margin-top: .3vh; }
+.top .sub:empty { display: none; } /* no sub line by default: the title gets the space */
 .top .spacer { flex: 1; }
 .sys { display: grid; grid-template-columns: auto auto; gap: .2vh 1.4vw; font-family: var(--mono); font-size: clamp(10px, .78vw, 15px); color: var(--ink-3); letter-spacing: .06em; text-transform: uppercase; text-align: left; }
 .sys b { color: var(--ink); font-weight: 500; }
@@ -239,7 +240,8 @@ body.idle-cursor .ctl { opacity: 0; }
 .idx, .feed time { font-size: clamp(11px, 1.05vw, 26px); }
 .feed .n { font-size: clamp(13px, 1.3vw, 32px); }
 .feed .t { font-size: clamp(10px, .98vw, 24px); }
-.top h1 { font-size: clamp(14px, 1.7vw, 40px); }
+.top h1 { font-size: clamp(16px, 2.45vw, 66px); line-height: 1.1; letter-spacing: .03em; } /* no sub line: two big lines, about the clock box height */
+.top .logo { width: 5.2vw; }
 .guest-title { font-size: clamp(18px, 2.4vw, 56px); }
 .kicker { font-size: clamp(14px, 1.8vw, 42px); }
 
@@ -501,7 +503,7 @@ body.idle-cursor .ctl { opacity: 0; }
     <div>
       <h1 id="hdTitle">HỘI NGHỊ TỔNG KẾT KINH DOANH NĂM 2026
 &amp; PHƯƠNG HƯỚNG KINH DOANH 2027</h1>
-      <div class="sub" id="hdSub">22/12/2026</div>
+      <div class="sub" id="hdSub"></div>
     </div>
     <div class="spacer"></div>
     <div class="clock"><div class="t"><span id="hh">--</span><i>:</i><span id="mm">--</span></div><div class="d" id="date"></div></div>
