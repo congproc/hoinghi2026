@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-02-test-tab">
+<meta name="build" content="2026-12-02-header-2027">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -57,7 +57,7 @@ body.idle-cursor { cursor: none; }
 .top { display: flex; align-items: center; gap: 1.2vw; padding-bottom: 1.4vh; border-bottom: 1px solid var(--line); position: relative; }
 .top::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 22vw; height: 3px; background: linear-gradient(90deg, var(--yellow) 0 44%, transparent 44% 46%, var(--sky) 46% 72%, transparent 72% 74%, var(--blue) 74%); }
 .logo { width: 4.2vw; min-width: 46px; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 0 24px rgba(95,211,255,.45); flex: none; }
-.top h1 { margin: 0; font-size: clamp(14px, 1.45vw, 30px); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1.2; }
+.top h1 { margin: 0; font-size: clamp(14px, 1.45vw, 30px); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1.2; white-space: pre-line; } /* title is two lines; admin override: " | " = line break */
 .top .sub { color: var(--ink-3); font-family: var(--mono); font-size: clamp(10px, .8vw, 16px); letter-spacing: .08em; text-transform: uppercase; margin-top: .3vh; }
 .top .spacer { flex: 1; }
 .sys { display: grid; grid-template-columns: auto auto; gap: .2vh 1.4vw; font-family: var(--mono); font-size: clamp(10px, .78vw, 15px); color: var(--ink-3); letter-spacing: .06em; text-transform: uppercase; text-align: left; }
@@ -499,8 +499,9 @@ body.idle-cursor .ctl { opacity: 0; }
   <header class="top">
     <img class="logo" src="../assets/logo.png" alt="Saigontourist Travel">
     <div>
-      <h1 id="hdTitle">Hội nghị Tổng kết Hoạt động Kinh doanh 2026</h1>
-      <div class="sub" id="hdSub">&amp; Phương hướng 2027 · Gala Dinner · 22.12.2026</div>
+      <h1 id="hdTitle">HỘI NGHỊ TỔNG KẾT KINH DOANH NĂM 2026
+&amp; PHƯƠNG HƯỚNG KINH DOANH 2027</h1>
+      <div class="sub" id="hdSub">22/12/2026</div>
     </div>
     <div class="spacer"></div>
     <div class="clock"><div class="t"><span id="hh">--</span><i>:</i><span id="mm">--</span></div><div class="d" id="date"></div></div>
@@ -631,7 +632,7 @@ body.idle-cursor .ctl { opacity: 0; }
     CFG = { mode: /^(idle|message)$/.test(c.mode) ? c.mode : 'live', msg: c.msg || {}, idle: c.idle || {}, head: c.head || {}, hide: c.hide || {} };
     if (c.show && typeof c.show === 'object') { SHOW = {}; Object.keys(c.show).forEach(function (k) { if (c.show[k]) SHOW[k] = true; }); } else SHOW = URL_SHOW;
     var ms = Number(c.showMs); SHOW_MS = ms >= 2 && ms <= 60 ? ms * 1000 : 6500; SHOW_MS_BUSY = Math.min(3400, SHOW_MS);
-    $('hdTitle').textContent = txt(CFG.head.title, HEAD0.title); $('hdSub').textContent = txt(CFG.head.sub, HEAD0.sub); $('ftText').textContent = txt(CFG.head.foot, HEAD0.foot);
+    $('hdTitle').textContent = txt(CFG.head.title, HEAD0.title).replace(/\s*\|\s*/g, '\n'); $('hdSub').textContent = txt(CFG.head.sub, HEAD0.sub); $('ftText').textContent = txt(CFG.head.foot, HEAD0.foot);
     var rl = Number(c.reload) || 0;
     if (!cfgFirst && rl > cfgReload) { location.reload(); return; }
     cfgReload = Math.max(cfgReload, rl);
