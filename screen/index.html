@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-02-test-first">
+<meta name="build" content="2026-12-02-test-tab">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -619,8 +619,9 @@ body.idle-cursor .ctl { opacity: 0; }
   if (DEMO) window.__hn = { get unitTotals() { return unitTotals; }, get unitArr() { return unitArr; }, get SHOW() { return SHOW; } }; // test hook (demo only)
   /* ---------- remote control: Firebase /screen (written by the admin dashboard, firebase/admin.mjs) ----------
      mode: live | idle | message · msg {kicker,title,sub} · show {first,years,bday,act,word} · showMs (s)
-     idle {kicker,name,sub,conf,gala,hint} · head {title,sub,foot} · hide {<code>:true} · spot {id,at} replay · reload (stamp) */
-  var URL_SHOW = SHOW, CFG = { mode: 'live', hide: {}, idle: {}, msg: {}, head: {} }, cfgFirst = true, cfgReload = 0, cfgSpot = 0, cfgEs = null, cfgRevision = 0, lastCfgEvent = 0;
+     idle {kicker,name,sub,conf,gala,hint} · head {title,sub,foot} · hide {<code>:true} · spot {id,at} replay · reload (stamp)
+     test {at, p:{id,name,title,…screen fields}} admin Test tab: spotlight anyone (checked in or not), never counted */
+  var URL_SHOW = SHOW, CFG = { mode: 'live', hide: {}, idle: {}, msg: {}, head: {} }, cfgFirst = true, cfgReload = 0, cfgSpot = 0, cfgTest = 0, cfgEs = null, cfgRevision = 0, lastCfgEvent = 0;
   var HEAD0 = { title: $('hdTitle').textContent, sub: $('hdSub').textContent, foot: $('ftText').textContent };
   function vis(a) { return !CFG.hide[a.id]; }
   function txt(v, d) { v = v == null ? '' : String(v).trim(); return v || d; }
@@ -640,7 +641,10 @@ body.idle-cursor .ctl { opacity: 0; }
     if (JSON.stringify([CFG.mode, CFG.msg, CFG.idle]) !== old && !state.showing) showIdle();
     var sp = c.spot && Number(c.spot.at) || 0;
     if (!cfgFirst && sp > cfgSpot && !paused && chk[c.spot.id]) replay(c.spot.id);
-    cfgSpot = Math.max(cfgSpot, sp); cfgFirst = false;
+    cfgSpot = Math.max(cfgSpot, sp);
+    var tt = c.test && Number(c.test.at) || 0;
+    if (!cfgFirst && tt > cfgTest && !paused && c.test.p && c.test.p.name) testShow(c.test.p);
+    cfgTest = Math.max(cfgTest, tt); cfgFirst = false;
   }
   function connectCfg() {
     if (!window.EventSource) return;
@@ -670,6 +674,14 @@ body.idle-cursor .ctl { opacity: 0; }
   function rebuildFeed() {
     state.feed = sortedList().map(function (a, i) { return { a: a, n: i + 1 }; }).filter(function (it) { return vis(it.a); }).reverse().slice(0, FEED_MAX);
     renderFeed();
+  }
+  // Test tab: show one person (from the roster, not necessarily checked in). Not added to the feed or the counts.
+  function testShow(p) {
+    var a = { id: String(p.id || ''), at: Date.now(), test: true };
+    ['name', 'title', 'gender', 'unit', 'group', 'photo', 'first', 'since', 'bday', 'act', 'word'].forEach(function (k) { if (p[k] !== undefined && p[k] !== null) a[k] = p[k]; });
+    a.group = a.group === 'branch' ? 'branch' : (a.group === 'company' ? 'company' : 'other');
+    state.queue.unshift({ a: a, n: 0, replay: true });
+    if (state.showing) { clearTimeout(nextT); nextT = null; advance(); } else pump();
   }
   function replay(id) {
     var list = sortedList(), n = 0;
@@ -1058,8 +1070,8 @@ body.idle-cursor .ctl { opacity: 0; }
       img.onerror = function () { img.remove(); }; // keep the initials
       img.src = a.photo;
     }
-    $('spotLabel').textContent = 'Vừa check-in';
-    $('spotTag').textContent = 'check-in #' + pad(n, 3) + ' · ' + hhmmss(a.at);
+    $('spotLabel').textContent = a.test ? 'Chạy thử' : 'Vừa check-in';
+    $('spotTag').textContent = a.test ? 'thử hiển thị · ' + hhmmss(a.at) : 'check-in #' + pad(n, 3) + ' · ' + hhmmss(a.at);
     $('spotFoot').textContent = 'Nhận diện: ' + (a.group === 'branch' ? 'chi nhánh' : 'công ty');
     burst();
   }
