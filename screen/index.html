@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-02-header-big">
+<meta name="build" content="2026-12-04-perf">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -14,6 +14,14 @@
     document.documentElement.classList.add('lite');
     return;
   }
+  // perf tier: ?perf=eco / ?perf=full force it (and are remembered on this PC); otherwise the frame-rate probe below decides
+  var perf = new URLSearchParams(location.search).get('perf');
+  try {
+    if (perf === 'eco' || perf === 'full') localStorage.setItem('hn.perf', perf);
+    else if (perf === 'auto') localStorage.removeItem('hn.perf');
+    perf = localStorage.getItem('hn.perf');
+  } catch (e) {}
+  if (perf === 'eco') document.documentElement.classList.add('eco');
   var fonts = document.createElement('link');
   fonts.rel = 'stylesheet';
   fonts.href = 'https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap';
@@ -490,16 +498,52 @@ body.idle-cursor .ctl { opacity: 0; }
 .ginfo .chips { margin-top: 2.4vh; }
 .ginfo .word { margin-top: 1.8vh; font-size: calc(clamp(13px, 1.5vw, 36px) * var(--is, 1)); }
 .enter .details { animation: rise .7s .36s cubic-bezier(.16, 1, .3, 1) both; }
+
+/* ---------- perf pass 2: weak display PCs (e.g. Pentium + UHD 710 driving the 2040×1024 wall) ----------
+   Rule: what moves every frame is transform/opacity on a pre-painted layer, never box-shadow, width/left or a repaint of a big box. */
+/* background art: static (the 80 s pan at 10 % opacity was invisible, yet it made the GPU recomposite the whole screen every frame) */
+.bg img { animation: none; will-change: auto; }
+/* arrival glow on the panels: a pre-painted overlay that only fades, instead of animating box-shadow across the whole panel */
+.panel { isolation: isolate; }
+.panel.hit { animation: none; }
+.panel > .hx { position: absolute; inset: -1px; z-index: -1; pointer-events: none; opacity: 0; border: 1px solid var(--yellow);
+  box-shadow: 0 0 0 .5vw rgba(255,214,102,.2), inset 0 0 4vw rgba(255,242,0,.14); }
+.panel.hit > .hx { animation: hx .9s ease-out both; will-change: opacity, transform; }
+@keyframes hx { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.012); } }
+/* corner brackets: grow with a transform (was width/height = a layout pass every frame) */
+.panel::before { transform-origin: 0 0; } .panel::after { transform-origin: 100% 0; }
+.panel > .cb::before { transform-origin: 0 100%; } .panel > .cb::after { transform-origin: 100% 100%; }
+@keyframes corner-hit { 0% { transform: scale(2.4); border-color: #fff; } 100% { transform: none; } }
+/* the light bar that runs across the name: translate a full-width strip (was `left`, a layout pass every frame) */
+.enter .guest-name::after { left: 0; right: 0; width: auto; box-shadow: none; will-change: transform;
+  background: linear-gradient(90deg, transparent, rgba(255,242,0,.4) 8px, var(--yellow) 8px 11px, rgba(255,242,0,.4) 11px, transparent 19px) 0 0 / 19px 100% no-repeat;
+  animation: bar-run 1s .05s cubic-bezier(.65, 0, .2, 1) both; }
+@keyframes bar-run { 0% { transform: translateX(-8px); opacity: 1; } 88% { opacity: 1; } 100% { transform: translateX(calc(100% - 11px)); opacity: 0; } }
+
+/* ---------- eco tier (html.eco): chosen automatically when this PC drops frames, or forced with ?perf=eco ----------
+   Every arrival still animates (name wipe, details rising, rings, counters, list sliding in). What goes: the endless loops, so the
+   GPU is idle between arrivals, and the per-frame repaints (sheen, blurs, glows) during an arrival. */
+.eco .bg .scan, .eco .sweepl, .eco .pgrid, .eco .cursor { display: none; }
+.eco .enter .guest-name:not(.idle-name) { animation: name-wipe 1s .05s cubic-bezier(.65, 0, .2, 1) both; }
+.eco .enter .kicker { animation: rise .6s cubic-bezier(.16, 1, .3, 1) both; }
+.eco .leave { animation: leave-eco .22s cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes leave-eco { to { opacity: 0; transform: translateY(-1.4vh); } }
+.eco .portrait img { filter: none; transition: opacity .7s ease, transform 1.2s cubic-bezier(.16,1,.3,1); }
+.eco .prings i, .eco .prings i.r2 { box-shadow: none; }
+.eco .enter .chips .chip.bday { animation: chip-in .6s calc(.62s + var(--c, 0) * 90ms) cubic-bezier(.2, 1.3, .4, 1) both; }
+.eco .seg i.new { animation: none; }
+.eco .seg i, .eco .seg.company i.on, .eco .seg.branch i.on, .eco .uprog .bar i.on { box-shadow: none; transition: none; }
+.lite .hx { display: none; }
 </style>
 </head>
 <body>
-<div class="bg" aria-hidden="true"><img src="../assets/cover-bg.jpg" alt="" decoding="async"><div class="grid-bg"></div><div class="scan"></div><div class="vignette"></div></div>
+<div class="bg" aria-hidden="true"><img src="../assets/cover-bg.webp" alt="" decoding="async"><div class="grid-bg"></div><div class="scan"></div><div class="vignette"></div></div>
 <div class="pgrid" id="pgrid" aria-hidden="true"></div>
 <div class="prings" id="prings" aria-hidden="true"><i class="r1"></i><i class="r2"></i></div>
 
 <div class="stage">
   <header class="top">
-    <img class="logo" src="../assets/logo.png" alt="Saigontourist Travel">
+    <img class="logo" src="../assets/logo.webp" alt="Saigontourist Travel">
     <div>
       <h1 id="hdTitle">HỘI NGHỊ TỔNG KẾT KINH DOANH NĂM 2026
 &amp; PHƯƠNG HƯỚNG KINH DOANH 2027</h1>
@@ -517,7 +561,7 @@ body.idle-cursor .ctl { opacity: 0; }
       <div class="tag"><span id="spotLabel">Chào mừng Quý Anh Chị</span><span class="r" id="spotTag">chế độ chờ</span></div>
       <div class="spot-body" id="spotInner"></div>
       <div class="spot-foot"><span id="spotFoot"></span><span class="q" id="queueNote" hidden></span></div>
-      <div class="cb" aria-hidden="true"></div>
+      <div class="hx" aria-hidden="true"></div><div class="cb" aria-hidden="true"></div>
     </section>
 
     <aside class="side">
@@ -548,7 +592,7 @@ body.idle-cursor .ctl { opacity: 0; }
           <div class="seg branch" id="sBranch" aria-hidden="true"></div>
         </div>
         </div>
-        <div class="cb" aria-hidden="true"></div>
+        <div class="hx" aria-hidden="true"></div><div class="cb" aria-hidden="true"></div>
       </div>
 
       <div class="panel feed">
@@ -562,7 +606,7 @@ body.idle-cursor .ctl { opacity: 0; }
   <footer class="bottom">
     <span id="ftText">▸ Quét mã QR tại sảnh để check-in</span>
     <span class="spacer"></span>
-    <span class="sysline"><b id="sysConn" class="ok">● đang tải</b><span class="sep">·</span><b id="sysLat">— ms</b></span>
+    <span class="sysline"><b id="sysConn" class="ok">● đang tải</b><span class="sep">·</span><b id="sysLat">— ms</b><b id="sysPerf" title="Chế độ nhẹ cho máy yếu (?perf=full để tắt)" hidden>· eco</b></span>
     <span id="conn" hidden>Đang kết nối…</span>
     <button class="ctl" type="button" id="fsBtn">Toàn màn hình [F]</button>
   </footer>
@@ -1017,14 +1061,28 @@ body.idle-cursor .ctl { opacity: 0; }
     if (document.fonts.ready) document.fonts.ready.then(fitAll);
     if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitAll); // a face that loads late changes the text width (name AND title lines)
   }
+  // Drive portraits are stored as lh3 links sized =w700. Ask Google for the width the portrait box really needs on this screen
+  // (≈480 px on the 2040×1024 wall), as WebP (-rw): about a third of the bytes and of the decode work, no visible loss at that size.
+  // Any other link is used as is; if the resized one fails, the stored link is tried before falling back to the initials.
+  function photoSrc(u) {
+    var m = /^(https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+)=w\d+(?:-[\w-]+)?$/.exec(u || '');
+    if (!m) return u;
+    var w = Math.min(innerWidth * 0.225, innerHeight * 0.45) * (window.devicePixelRatio || 1);
+    w = Math.max(320, Math.min(700, Math.ceil(w / 80) * 80));
+    return m[1] + '=w' + w + '-rw';
+  }
+  function decoded(img) { return img.decode ? img.decode().catch(function () {}) : Promise.resolve(); }
   var nextPhoto = null;
   function preloadNextPhoto() {
     if (lite) return;
     var next = state.queue[0];
     if (!next || !next.a.photo) { nextPhoto = null; return; }
-    if (nextPhoto && nextPhoto.getAttribute('src') === next.a.photo) return;
+    var src = photoSrc(next.a.photo);
+    if (nextPhoto && nextPhoto.getAttribute('src') === src) return;
     nextPhoto = new Image();
-    nextPhoto.src = next.a.photo;
+    nextPhoto.decoding = 'async';
+    nextPhoto.src = src;
+    decoded(nextPhoto); // decode now, while the current guest is on screen, not during the next guest's entrance
   }
   function uprogHtml(a) {
     var tot = unitTotals[a.unit], arr = Math.min(unitArr[a.unit] || 0, unitTotals[a.unit] || 0);
@@ -1069,9 +1127,10 @@ body.idle-cursor .ctl { opacity: 0; }
     fitGuest(); fitTitles(); fitInfo(); fitTitles();
     var img = el.querySelector('.portrait img');
     if (img) {
-      img.onload = function () { img.classList.add('ready'); };
-      img.onerror = function () { img.remove(); }; // keep the initials
-      img.src = a.photo;
+      img.decoding = 'async';
+      img.onload = function () { decoded(img).then(function () { img.classList.add('ready'); }); }; // reveal only once decoded: no decode hitch mid-animation
+      img.onerror = function () { if (img.getAttribute('src') !== a.photo) img.src = a.photo; else img.remove(); }; // resized link failed: try the stored one, then keep the initials
+      img.src = photoSrc(a.photo);
     }
     $('spotLabel').textContent = a.test ? 'Chạy thử' : 'Vừa check-in';
     $('spotTag').textContent = a.test ? 'thử hiển thị · ' + hhmmss(a.at) : 'check-in #' + pad(n, 3) + ' · ' + hhmmss(a.at);
@@ -1326,10 +1385,41 @@ body.idle-cursor .ctl { opacity: 0; }
     var only = /[?&]only=(\d)/.exec(location.search);
     if (only && LONG[Number(only[1])]) { var O = LONG[Number(only[1])]; a.name = O.name; a.title = O.title; a.unit = O.unit; a.group = /^ST/.test(O.unit) ? 'branch' : 'company'; }
     if (DEMO_LONG && Math.random() < 0.7) { var L = r(LONG); a.name = L.name; a.title = L.title; a.unit = L.unit; a.group = /^ST/.test(L.unit) ? 'branch' : 'company'; }
-    if (DEMO_PHOTO) a.photo = '../assets/guide.jpg';
+    if (DEMO_PHOTO) a.photo = '../assets/guide.webp';
     var ex = /[?&]extras=(\d)/.exec(location.search); // extras=1 random, extras=2 everything (worst-case layout)
     if (ex) { var all = ex[1] === '2'; if (all || Math.random() < .6) a.first = 1; a.since = 1990 + Math.floor(Math.random() * 35); if (all || Math.random() < .3) a.bday = 1; if (all || Math.random() < .5) a.act = r(['Tình ca du lịch (Hát)', 'Sắc màu Việt Nam (Múa)', 'Hành trình mới (Nhạc cụ)']); a.word = r(['Bứt phá', 'Đoàn kết', 'Bền bỉ', 'Tăng trưởng', 'Cố gắng hết mình']); }
     return a;
+  }
+
+  /* ---------- perf probe: a PC that cannot hold the frame rate switches itself to the eco tier (CSS .eco) ----------
+     Samples 6 s of frames now and then during the first ~10 min (arrivals included). Slow = median frame > 24 ms, or > 8 % of
+     frames taking 1.6x the median (works for 50 Hz and 60 Hz outputs alike). The choice is kept on this PC; ?perf=auto re-tests. */
+  function stored() { try { return localStorage.getItem('hn.perf'); } catch (e) { return null; } }
+  function markEco(why) {
+    document.documentElement.classList.add('eco'); $('sysPerf').hidden = false;
+    try { localStorage.setItem('hn.perf', 'eco'); } catch (e) {}
+    if (why) console.info('[screen] eco tier on: ' + why);
+  }
+  if (document.documentElement.classList.contains('eco')) $('sysPerf').hidden = false;
+  else if (!reduceMotion && stored() !== 'full') {
+    var probes = 0;
+    var probe = function () {
+      if (document.documentElement.classList.contains('eco') || probes >= 12) return;
+      if (document.hidden) { setTimeout(probe, 5000); return; } // a hidden tab is throttled: its frame rate says nothing
+      probes++;
+      var d = [], last = 0, end = performance.now() + 6000;
+      requestAnimationFrame(function f(t) {
+        if (document.hidden) { setTimeout(probe, 5000); return; }
+        if (last) d.push(t - last);
+        last = t;
+        if (t < end) { requestAnimationFrame(f); return; }
+        d.sort(function (x, y) { return x - y; });
+        var med = d[d.length >> 1] || 16.7, slow = d.filter(function (x) { return x > med * 1.6; }).length / (d.length || 1);
+        if (med > 24 || slow > 0.08) markEco('median frame ' + med.toFixed(1) + ' ms, ' + Math.round(slow * 100) + '% slow frames');
+        else setTimeout(probe, 45000);
+      });
+    };
+    setTimeout(probe, 8000);
   }
 
   /* ---------- start ---------- */
