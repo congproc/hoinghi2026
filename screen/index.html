@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-04-perf">
+<meta name="build" content="2026-12-10-portrait-smooth">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -226,11 +226,13 @@ body.idle-cursor .ctl { opacity: 0; }
 /* portrait */
 .gwrap { display: flex; align-items: center; gap: 2.6vw; min-width: 0; max-width: 100%; }
 .ginfo { min-width: 0; flex: 1 1 auto; }
-.portrait { position: relative; flex: 0 0 auto; height: min(46vh, 25vw); aspect-ratio: 3 / 4; border: 1px solid rgba(95,211,255,.45); background: linear-gradient(160deg, rgba(0,112,184,.55), rgba(0,40,80,.85)); overflow: hidden; }
-.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.06); transition: opacity .7s ease, transform 1.2s cubic-bezier(.16,1,.3,1); }
-.portrait img.ready { opacity: 1; transform: none; }
+.portrait { position: relative; flex: 0 0 auto; height: min(46vh, 25vw); aspect-ratio: 3 / 4; border: 1px solid rgba(95,211,255,.45); background: linear-gradient(160deg, rgba(0,112,184,.55), rgba(0,40,80,.85)); overflow: hidden; isolation: isolate; transform: translateZ(0); }
+.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04) translateZ(0); backface-visibility: hidden; transition: opacity .65s ease, transform .95s cubic-bezier(.16,1,.3,1); }
+.portrait img.ready { opacity: 1; transform: scale(1) translateZ(0); }
 .portrait img { object-position: 50% 22%; } /* favour the face when a photo is not exactly 3:4 */
 .portrait .ini { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-weight: 800; font-size: clamp(40px, 7vw, 150px); color: var(--yellow); text-shadow: 0 0 24px rgba(255,242,0,.45); }
+.portrait.has-photo .ini { opacity: 0; transition: opacity .25s ease; }
+.portrait.has-photo.fallback .ini { opacity: 1; }
 .portrait::before, .portrait::after { content: ""; position: absolute; width: 16px; height: 16px; border: 3px solid var(--yellow); z-index: 2; pointer-events: none; }
 .portrait::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
 .portrait::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
@@ -409,8 +411,8 @@ body.idle-cursor .ctl { opacity: 0; }
 .chip.bday { background: linear-gradient(100deg, rgba(255,242,0,.12) 30%, rgba(255,242,0,.32) 50%, rgba(255,242,0,.12) 70%) 0 0 / 250% 100%; }
 .enter .chips .chip.bday { animation: chip-in .6s calc(.62s + var(--c, 0) * 90ms) cubic-bezier(.2, 1.3, .4, 1) both, shimmer 3.2s 1.4s ease-in-out infinite; }
 @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -150% 0; } }
-/* portrait: a soft focus-in rather than a hard fade */
-.portrait img { filter: blur(6px) saturate(.8); transition: opacity .8s ease, transform 1.4s cubic-bezier(.16,1,.3,1), filter 1s ease; }
+/* portrait: GPU-only fade + gentle settle (no filter blur, which snaps when the filter render surface drops) */
+.portrait img { filter: none; }
 .portrait img.ready { filter: none; }
 /* panel hit: a gentler, warmer pulse */
 @keyframes hit { 0% { box-shadow: 0 0 0 0 rgba(255,214,102,.45), inset 0 0 0 0 rgba(255,242,0,.12); border-color: rgba(255,242,0,.8); } 100% { box-shadow: 0 0 0 1.2vw rgba(255,214,102,0), inset 0 0 5vw 0 rgba(255,242,0,0); } }
@@ -528,7 +530,7 @@ body.idle-cursor .ctl { opacity: 0; }
 .eco .enter .kicker { animation: rise .6s cubic-bezier(.16, 1, .3, 1) both; }
 .eco .leave { animation: leave-eco .22s cubic-bezier(.4, 0, 1, 1) both; }
 @keyframes leave-eco { to { opacity: 0; transform: translateY(-1.4vh); } }
-.eco .portrait img { filter: none; transition: opacity .7s ease, transform 1.2s cubic-bezier(.16,1,.3,1); }
+.eco .portrait img { filter: none; }
 .eco .prings i, .eco .prings i.r2 { box-shadow: none; }
 .eco .enter .chips .chip.bday { animation: chip-in .6s calc(.62s + var(--c, 0) * 90ms) cubic-bezier(.2, 1.3, .4, 1) both; }
 .eco .seg i.new { animation: none; }
@@ -1110,7 +1112,7 @@ body.idle-cursor .ctl { opacity: 0; }
       '<div class="guest-name">' + esc(a.name) + '</div>';
     el.innerHTML =
       '<div class="gwrap">' +
-        '<div class="portrait" aria-hidden="true"><div class="ini">' + esc(initials(a.name)) + '</div>' +
+        '<div class="portrait' + (a.photo ? ' has-photo' : '') + '" aria-hidden="true"><div class="ini">' + esc(initials(a.name)) + '</div>' +
           (a.photo ? '<img alt="" referrerpolicy="no-referrer">' : '') + '<div class="scan"></div></div>' +
         '<div class="ginfo">' +
           (a.title ? '<div class="tblock">' +
@@ -1127,10 +1129,29 @@ body.idle-cursor .ctl { opacity: 0; }
     fitGuest(); fitTitles(); fitInfo(); fitTitles();
     var img = el.querySelector('.portrait img');
     if (img) {
+      var box = img.parentNode, revealed = false;
+      var fallbackT = setTimeout(function () { if (!revealed && box.isConnected) box.classList.add('fallback'); }, 350);
+      var reveal = function () {
+        if (revealed || !img.isConnected) return;
+        revealed = true;
+        clearTimeout(fallbackT);
+        box.classList.remove('fallback');
+        if (reduceMotion) { img.classList.add('ready'); return; }
+        // wait one painted frame so cached/preloaded images transition cleanly instead of snapping
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            if (img.isConnected) img.classList.add('ready');
+          });
+        });
+      };
       img.decoding = 'async';
-      img.onload = function () { decoded(img).then(function () { img.classList.add('ready'); }); }; // reveal only once decoded: no decode hitch mid-animation
-      img.onerror = function () { if (img.getAttribute('src') !== a.photo) img.src = a.photo; else img.remove(); }; // resized link failed: try the stored one, then keep the initials
+      img.onload = function () { decoded(img).then(reveal); }; // reveal only once decoded: no decode hitch mid-animation
+      img.onerror = function () {
+        if (img.getAttribute('src') !== a.photo) img.src = a.photo;
+        else { clearTimeout(fallbackT); box.classList.add('fallback'); img.remove(); }
+      }; // resized link failed: try the stored one, then keep the initials
       img.src = photoSrc(a.photo);
+      if (img.complete && img.naturalWidth) decoded(img).then(reveal);
     }
     $('spotLabel').textContent = a.test ? 'Chạy thử' : 'Vừa check-in';
     $('spotTag').textContent = a.test ? 'thử hiển thị · ' + hhmmss(a.at) : 'check-in #' + pad(n, 3) + ' · ' + hhmmss(a.at);
