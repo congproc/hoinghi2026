@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-10-portrait-smooth">
+<meta name="build" content="2026-12-14-unified">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -219,7 +219,7 @@ body.idle-cursor .ctl { opacity: 0; }
   .readout { max-width: none; grid-template-columns: 1fr; gap: 1.2vh; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
   .scan { display: none; }
 }
 
@@ -536,6 +536,24 @@ body.idle-cursor .ctl { opacity: 0; }
 .eco .seg i.new { animation: none; }
 .eco .seg i, .eco .seg.company i.on, .eco .seg.branch i.on, .eco .uprog .bar i.on { box-shadow: none; transition: none; }
 .lite .hx { display: none; }
+
+/* ---------- one card grammar (build 2026-12-14-unified): title -> ĐƠN VỊ -> [Chi nhánh Lữ hành Saigontourist] -> place(s) & bars ----------
+   Same label, same sizes for every guest; two branches only add "&" and a second labelled bar. Two roles = two (title -> unit) pairs. */
+.ginfo .unit-org { font-size: calc(clamp(13px, 1.35vw, 32px) * var(--is, 1)); font-weight: 500; color: var(--ink-2); line-height: 1.25; margin-top: .3vh; }
+.ginfo .unit-places { font-size: calc(clamp(16px, 2vw, 48px) * var(--is, 1)); font-weight: 700; color: var(--ink); line-height: 1.2; }
+.ginfo .amp { color: var(--yellow); margin: 0 .12em; }
+.ginfo .details .uprog .row2 + .row2 { margin-top: .7vh; }
+.ginfo .details .uprog.multi .row2 { display: grid; grid-template-columns: auto 1fr auto; }
+.ginfo .details .uprog .lb { font-size: calc(clamp(12px, 1.1vw, 26px) * var(--is, 1)); font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.ginfo .kiem-pair { margin-top: 2.2vh; }
+.gwrap:not(.idle) .ginfo .kiem-pair .guest-sub { margin-top: 0; font-weight: 600; }
+.ginfo .details.inline { margin-top: .7vh; }
+.ginfo .unit-inline { font-size: calc(clamp(14px, 1.6vw, 38px) * var(--is, 1)); line-height: 1.25; color: var(--ink); }
+.ginfo .unit-inline .unit-org { color: var(--ink-2); font-weight: 500; }
+.enter .kiem-pair { animation: rise .7s .4s cubic-bezier(.16, 1, .3, 1) both; }
+/* "Vừa đến": the unit may take two lines, the name shrinks a little rather than being cut */
+.feed .n { font-size: clamp(11px, .95vw, 21px); }
+.feed .t { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
 </style>
 </head>
 <body>
@@ -642,9 +660,54 @@ body.idle-cursor .ctl { opacity: 0; }
   function pad(n, w) { n = String(n); while (n.length < (w || 2)) n = '0' + n; return n; }
   function hhmm(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function hhmmss(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
-  function unitLabel(u) {
-    var m = /^(ST\w+) - Saigontourist Travel (.+)$/.exec(u || '');
-    return m ? 'Chi nhánh ' + m[2] + ' (' + m[1] + ')' : (u || '');
+  // Unit names, standardised to the printed conference nameplates. A unit is one or more PARTS:
+  //   "STD - Saigontourist Travel Đà Nẵng"                          -> 1 branch part, places [Đà Nẵng]
+  //   "Chi nhánh Lữ hành Saigontourist Đà Nẵng & Huế"               -> 1 branch part, places [Đà Nẵng, Huế]
+  //   "Khối Du Lịch Nội Địa & Chi nhánh Lữ hành Saigontourist Vĩnh Long" (or "… | STVL - …") -> 2 parts (2 roles)
+  //   "Chi nhánh … Hà Nội | Chi nhánh … Hải Phòng"                  -> 2 branch parts: "|" separates roles, "&" only joins places
+  //   "P. Công Nghệ Thông Tin"                                      -> 1 company part "Phòng Công Nghệ Thông Tin" (feed keeps "P. …")
+  // Every card then reads the same way: title, (Kiêm line), ĐƠN VỊ, [Chi nhánh Lữ hành Saigontourist], place(s) joined by "&".
+  var CN_ORG = 'Chi nhánh Lữ hành Saigontourist';
+  function branchCity(s) {
+    var m = /^(?:ST[\w/]+\s*-\s*Saigontourist Travel|Chi nhánh(?: Lữ hành Saigontourist)?|CN)\s+(.+)$/i.exec(String(s || '').trim());
+    return m ? m[1].trim() : '';
+  }
+  var COMPANY_RE = /^(?:Khối|Phòng|P\.|Ban|Văn phòng|Công ty)\s/i;
+  var unitCache = Object.create(null); // no inherited keys: a unit called "toString" must not hit Object.prototype
+  function parseUnit(u) {
+    u = String(u || '').trim();
+    if (Object.prototype.hasOwnProperty.call(unitCache, u)) return unitCache[u];
+    var parts = [], sep = '';
+    u.split(/\s*([|&])\s*/).forEach(function (seg, i) {
+      if (i % 2) { sep = seg; return; } // "&" joins places of one role; "|" always starts another role
+      if (!seg) return;
+      var city = branchCity(seg), last = sep === '|' ? null : parts[parts.length - 1];
+      if (city) {
+        if (last && last.branch) last.places.push(city); else parts.push({ branch: true, places: [city] });
+      } else if (last && !last.branch && sep === '&' && !COMPANY_RE.test(seg)) { // "Công ty A & B": one name that contains "&"
+        last.places[0] += ' & ' + seg; last.feed += ' & ' + seg;
+      } else if (COMPANY_RE.test(seg) || !last || !last.branch) {
+        var full = seg.replace(/^P\.\s+/, 'Phòng ');
+        parts.push({ branch: false, places: [full], feed: seg });
+      } else last.places.push(seg); // bare place after a branch: "… Đà Nẵng & Huế"
+    });
+    parts.forEach(function (p) {
+      p.text = p.branch ? CN_ORG + ' ' + p.places.join(' & ') : p.places[0];
+      p.feed = p.branch ? 'CN ' + p.places.join(' & ') : p.feed;
+      p.keys = p.branch ? p.places.map(function (c) { return 'CN:' + c; }) : ['U:' + p.places[0]];
+    });
+    var r = { parts: parts, text: parts.map(function (p) { return p.text; }).join(' & '), feed: parts.map(function (p) { return p.feed; }).join(' & '),
+      keys: [].concat.apply([], parts.map(function (p) { return p.keys; })).filter(function (k, i, all) { return all.indexOf(k) === i; }) }; // one person counts once per place
+    unitCache[u] = r;
+    return r;
+  }
+  function unitLabel(u) { return parseUnit(u).text; }
+  function unitFeed(u) { return parseUnit(u).feed; }
+  // Head-counts per PLACE (a branch city, or one company unit). Someone who covers two branches counts in both.
+  function placeCounts(raw) {
+    var out = {};
+    Object.keys(raw || {}).forEach(function (u) { var n = Number(raw[u]) || 0; parseUnit(u).keys.forEach(function (k) { out[k] = (out[k] || 0) + n; }); });
+    return out;
   }
 
   /* ---------- clock ---------- */
@@ -665,7 +728,9 @@ body.idle-cursor .ctl { opacity: 0; }
   var unitArr = {}, unitTotals = {};
   // Which greeting details to show (URL: ?show=first,years,bday,act,word ; the guest's own word is OFF unless you add 'word').
   var SHOW = {}; (new URLSearchParams(location.search).get('show') || 'first,years,bday,act').split(',').forEach(function (k) { SHOW[k.trim()] = true; });
-  if (DEMO) window.__hn = { get unitTotals() { return unitTotals; }, get unitArr() { return unitArr; }, get SHOW() { return SHOW; } }; // test hook (demo only)
+  if (DEMO) window.__hn = { get unitTotals() { return unitTotals; }, get unitArr() { return unitArr; }, get SHOW() { return SHOW; }, parseUnit: function (u) { return parseUnit(u); },
+    // render one guest synchronously, with the given unit counts (screenshot runs)
+    spot: function (a, n, totals, arr) { unitTotals = totals || unitTotals; unitArr = arr || unitArr; state.feed.unshift({ a: a, n: n }); state.feed = state.feed.slice(0, FEED_MAX); renderFeed(); buildGuest(a, n); } }; // test hook (demo only)
   /* ---------- remote control: Firebase /screen (written by the admin dashboard, firebase/admin.mjs) ----------
      mode: live | idle | message · msg {kicker,title,sub} · show {first,years,bday,act,word} · showMs (s)
      idle {kicker,name,sub,conf,gala,hint} · head {title,sub,foot} · hide {<code>:true} · spot {id,at} replay · reload (stamp)
@@ -1013,13 +1078,20 @@ body.idle-cursor .ctl { opacity: 0; }
     return c;
   }
   function subBreaks(t) {
-    var c = [], k = t.indexOf(', ');
+    var c = [], k = t.indexOf(', '), m;
     if (k > 0 && ROLE_RE.test(t.slice(k + 2))) c.push([t.slice(0, k + 1), t.slice(k + 2)]); // only between two posts, not inside "Tiền Giang, Long An"
+    if ((m = /^(.+?)\s+-\s+(Chi nhánh\s.+)$/.exec(t))) c.push([m[1], m[2]]);
     k = t.lastIndexOf(' và '); if (k > 0) c.push([t.slice(0, k), t.slice(k + 1)]);
     k = t.lastIndexOf(' Chi nhánh '); if (k > 0) c.push([t.slice(0, k), t.slice(k + 1)]);
     return c;
   }
-  function lineCount(el) { return Math.round(el.scrollHeight / (parseFloat(getComputedStyle(el).lineHeight) || 1)); }
+  function lineCount(el) {
+    var prev = el.style.webkitLineClamp;
+    el.style.webkitLineClamp = 'unset';
+    var n = Math.round(el.scrollHeight / (parseFloat(getComputedStyle(el).lineHeight) || 1));
+    el.style.webkitLineClamp = prev;
+    return n;
+  }
   function textW(el, s) {
     var sp = document.createElement('span'); sp.style.whiteSpace = 'nowrap'; sp.textContent = s;
     el.appendChild(sp); var w = sp.getBoundingClientRect().width; el.removeChild(sp);
@@ -1033,6 +1105,10 @@ body.idle-cursor .ctl { opacity: 0; }
       var t = el.getAttribute('data-raw') || el.textContent;
       el.style.removeProperty('font-size'); el.textContent = t;
       if (lineCount(el) <= 1) return; // the browser itself keeps it on one line
+      if (el.hasAttribute('data-one')) { // two-role card: its title stays on one line if a small shrink allows it
+        var k1 = (el.clientWidth - 2) / textW(el, t);
+        if (k1 >= 0.84) { el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * k1 * 0.99).toFixed(1) + 'px'; return; }
+      }
       var c = x[1](t);
       for (var i = 0; i < c.length; i++) {
         if (oneLine(el, c[i][0]) && oneLine(el, c[i][1])) { el.innerHTML = esc(c[i][0]) + '<br>' + esc(c[i][1]); return; }
@@ -1042,8 +1118,8 @@ body.idle-cursor .ctl { opacity: 0; }
         var k = el.clientWidth / Math.max(textW(el, c[i][0]), textW(el, c[i][1]));
         if (k > bk) { bk = k; best = c[i]; }
       }
-      if (best && bk >= 0.8) { el.style.fontSize = (fs * bk * 0.985).toFixed(1) + 'px'; el.innerHTML = esc(best[0]) + '<br>' + esc(best[1]); return; }
-      while (lineCount(el) > 2 && g++ < 12) { fs *= 0.94; el.style.fontSize = fs.toFixed(1) + 'px'; }
+      if (best && bk >= 0.65) { el.style.fontSize = (fs * bk * 0.985).toFixed(1) + 'px'; el.innerHTML = esc(best[0]) + '<br>' + esc(best[1]); return; }
+      while (lineCount(el) > 2 && g++ < 14) { fs *= 0.94; el.style.fontSize = fs.toFixed(1) + 'px'; }
     });
   }
   function fitInfo() {
@@ -1086,12 +1162,21 @@ body.idle-cursor .ctl { opacity: 0; }
     nextPhoto.src = src;
     decoded(nextPhoto); // decode now, while the current guest is on screen, not during the next guest's entrance
   }
-  function uprogHtml(a) {
-    var tot = unitTotals[a.unit], arr = Math.min(unitArr[a.unit] || 0, unitTotals[a.unit] || 0);
-    if (!tot || !a.unit) return '';
-    var seg = Math.min(tot, 24), on = Math.max(1, Math.round(Math.min(arr, tot) / tot * seg)), cells = '';
+  function barCells(arr, tot) {
+    var seg = Math.min(tot, 24), on = arr > 0 ? Math.max(1, Math.round(Math.min(arr, tot) / tot * seg)) : 0, cells = '';
     for (var i = 0; i < seg; i++) cells += '<i' + (i < on ? ' class="on" style="--k:' + i + '"' : '') + '></i>';
-    return '<div class="uprog ' + esc(a.group) + '"><div class="row2"><div class="bar" style="grid-template-columns:repeat(' + seg + ',1fr)">' + cells + '</div><div class="n"><b>' + arr + '</b> / ' + tot + '<span>đã có mặt</span></div></div></div>';
+    return '<div class="bar" style="grid-template-columns:repeat(' + seg + ',1fr)">' + cells + '</div>';
+  }
+  // one bar per place; with 2+ places each row is labelled with its city
+  function uprogHtml(part, group) {
+    var T = placeCounts(unitTotals), A = placeCounts(unitArr), rows = '', multi = part.keys.length > 1;
+    part.keys.forEach(function (k, i) {
+      var tot = T[k], arr = Math.min(A[k] || 0, tot || 0);
+      if (!tot) return;
+      rows += '<div class="row2">' + (multi ? '<span class="lb">' + esc(part.places[i]) + '</span>' : '') + barCells(arr, tot) +
+        '<div class="n"><b>' + arr + '</b> / ' + tot + (multi ? '' : '<span>đã có mặt</span>') + '</div></div>';
+    });
+    return rows ? '<div class="uprog ' + esc(group) + (multi ? ' multi' : '') + '">' + rows + '</div>' : '';
   }
   function chipsHtml(a) {
     var t = [], ci = 0;
@@ -1104,9 +1189,46 @@ body.idle-cursor .ctl { opacity: 0; }
   function wordHtml(a) {
     return SHOW.word && a.word ? '<div class="word">Mô tả năm 2026 của ' + esc(addr(a.gender)) + ': <b>“' + esc(a.word) + '”</b></div>' : '';
   }
+  function placesHtml(part) { return part.places.map(esc).join(' <span class="amp">&amp;</span> '); }
+  // the ĐƠN VỊ block: label, "Chi nhánh Lữ hành Saigontourist" (branches only), the place(s), then the bars
+  function unitBlockHtml(part, group, bars) {
+    return '<div class="details ' + (part.branch ? 'branch' : 'company') + '"><div class="cell unitcell"><div class="k">Đơn vị</div>' +
+      (part.branch ? '<div class="unit-org">' + esc(CN_ORG) + '</div>' : '') +
+      '<div class="unit-places">' + placesHtml(part) + '</div></div>' + (bars ? uprogHtml(part, group) : '') + '</div>';
+  }
+  // a title line minus the unit it names, when that unit is shown in its own block ("… - Khối Du Lịch Nội Địa" -> "…")
+  // only a suffix that names THIS part's unit is removed, so "Trưởng phòng Kinh Doanh" keeps its words
+  function stripUnit(t, part) {
+    t = String(t || ''); if (!part) return t;
+    var names = part.branch ? [part.text, 'Chi nhánh ' + part.places.join(' & '), 'Chi nhánh ' + part.places.join(', ')] : [part.places[0], part.feed];
+    var low = t.toLowerCase();
+    for (var i = 0; i < names.length; i++) {
+      var n = String(names[i] || '').toLowerCase();
+      if (n && low.length > n.length && low.slice(-n.length) === n) return t.slice(0, -n.length).replace(/\s*-?\s*$/, '').trim() || t;
+    }
+    return t;
+  }
   function buildGuest(a, n) {
     var hero = $('heroInner'), el = $('spotInner');
     enter(hero); enter(el);
+    var longP = function (t) { return t.replace(/(^|\s)P\.\s+/g, '$1Phòng '); }; // nameplates spell "Phòng" out
+    var pu = parseUnit(a.unit), main = longP(tMain(a.title)), sub = longP(tSub(a.title)), body;
+    var chips = chipsHtml(a), word = wordHtml(a);
+    if (pu.parts.length >= 2) {
+      // two roles in two units (e.g. Phó phòng … Khối Du Lịch Nội Địa, Kiêm Phó Giám đốc Chi nhánh Vĩnh Long): two (title -> unit) pairs
+      var p0 = pu.parts[0], rest = pu.parts.slice(1);
+      main = stripUnit(main, p0); sub = sub ? stripUnit(sub, rest[0]) : '';
+      body = '<div class="tblock">' + (main ? '<p class="guest-title" data-one data-raw="' + esc(main) + '">' + esc(main) + '</p>' : '') + '</div>' +
+        unitBlockHtml(p0, a.group, false) +
+        '<div class="kiem-pair">' + (sub ? '<p class="guest-sub" data-raw="' + esc(sub) + '">' + esc(sub) + '</p>' : '') +
+        rest.map(function (p) { return '<div class="details inline ' + (p.branch ? 'branch' : 'company') + '"><div class="unit-inline">' +
+          (p.branch ? '<span class="unit-org">' + esc(CN_ORG) + '</span> ' : '') + '<b>' + placesHtml(p) + '</b></div></div>'; }).join('') + '</div>';
+    } else {
+      body = (a.title ? '<div class="tblock">' +
+          (main ? '<p class="guest-title" data-raw="' + esc(main) + '">' + esc(main) + '</p>' : '') +
+          (sub ? '<p class="guest-sub" data-raw="' + esc(sub) + '">' + esc(sub) + '</p>' : '') + '</div>' : '') +
+        (pu.parts[0] ? unitBlockHtml(pu.parts[0], a.group, true) : '');
+    }
     hero.innerHTML =
       '<div class="kicker">Chào mừng ' + esc(addr(a.gender)) + '</div>' +
       '<div class="guest-name">' + esc(a.name) + '</div>';
@@ -1114,16 +1236,7 @@ body.idle-cursor .ctl { opacity: 0; }
       '<div class="gwrap">' +
         '<div class="portrait' + (a.photo ? ' has-photo' : '') + '" aria-hidden="true"><div class="ini">' + esc(initials(a.name)) + '</div>' +
           (a.photo ? '<img alt="" referrerpolicy="no-referrer">' : '') + '<div class="scan"></div></div>' +
-        '<div class="ginfo">' +
-          (a.title ? '<div class="tblock">' +
-            (tMain(a.title) ? '<p class="guest-title" data-raw="' + esc(tMain(a.title)) + '">' + esc(tMain(a.title)) + '</p>' : '') +
-            (tSub(a.title) ? '<p class="guest-sub" data-raw="' + esc(tSub(a.title)) + '">' + esc(tSub(a.title)) + '</p>' : '') +
-          '</div>' : '') +
-          '<div class="details ' + esc(a.group) + '">' +
-            (a.unit ? '<div class="cell unitcell ' + esc(a.group) + '"><div class="k">Đơn vị</div><div class="v">' + esc(unitLabel(a.unit)) + '</div></div>' : '') +
-            uprogHtml(a) +
-          '</div>' +
-          chipsHtml(a) + wordHtml(a) +
+        '<div class="ginfo">' + body + chips + word +
         '</div>' +
       '</div>';
     fitGuest(); fitTitles(); fitInfo(); fitTitles();
@@ -1278,7 +1391,7 @@ body.idle-cursor .ctl { opacity: 0; }
       var a = it.a, isNew = !firstRender && !(String(it.n) in before);
       var anim = firstRender ? 'animation-delay:' + (.55 + i * .07) + 's' : (isNew ? '' : 'animation:none');
       return '<li data-n="' + it.n + '"' + (i === 0 ? ' class="first"' : '') + ' style="' + anim + '"><span class="idx">#' + pad(it.n, 3) + '</span>' +
-        '<span><div class="n">' + esc(a.name) + '</div><div class="t">' + esc([tMain(a.title), unitLabel(a.unit)].filter(Boolean).join(' · ')) + '</div></span>' +
+        '<span><div class="n">' + esc(a.name) + '</div><div class="t">' + esc(unitFeed(a.unit) || tMain(a.title)) + '</div></span>' +
         '<time>' + hhmm(a.at) + '</time></li>';
     }).join('');
     fitFeed();
