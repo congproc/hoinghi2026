@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-15-ios-statusbar">
+<meta name="build" content="2026-12-15-fixed-top-fade">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#073866">
@@ -61,8 +61,17 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Atmospheric stage + GPU-accelerated idle motion */
-.top-tint { position: fixed; top: 0; left: 0; right: 0; height: 6px; background-color: var(--top); z-index: 20; }
+/* Atmospheric stage + fixed top safe-area cap & smooth scroll feather */
+.top-cap {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+  height: max(12px, env(safe-area-inset-top));
+  background-color: var(--top);
+}
+.top-cap::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 28px;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--top) 0%, rgba(7, 56, 102, .55) 42%, rgba(7, 56, 102, 0) 100%);
+}
 .banner {
   position: fixed; top: 0; left: 0; right: 0; height: min(56vh, 420px); z-index: 0;
   overflow: hidden; contain: layout paint; pointer-events: none;
@@ -105,10 +114,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .shell {
   position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh;
   display: flex; flex-direction: column; align-items: center;
-  padding: max(22px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  padding: calc(env(safe-area-inset-top) + 28px) 16px max(28px, calc(env(safe-area-inset-bottom) + 20px));
 }
 @media (min-height: 700px) {
-  .shell { justify-content: center; padding-bottom: max(48px, env(safe-area-inset-bottom)); }
+  .shell { justify-content: center; padding-bottom: max(48px, calc(env(safe-area-inset-bottom) + 28px)); }
 }
 
 /* Unified centered hero */
@@ -316,7 +325,7 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
 </svg>
 
-<div class="top-tint" aria-hidden="true"></div>
+<div class="top-cap" aria-hidden="true"></div>
 <div class="banner" aria-hidden="true">
   <picture><source srcset="assets/cover.webp" type="image/webp"><img src="assets/cover.jpg" alt="" decoding="async"></picture>
   <span class="banner-orb o1"></span>
