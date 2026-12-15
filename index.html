@@ -2,10 +2,11 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-15-long-text">
+<meta name="build" content="2026-12-15-ios-statusbar">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#00447c">
+<meta name="theme-color" content="#073866">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="assets/favicon.png">
 <title>Check-in · Hội nghị Tổng kết Kinh doanh năm 2026 &amp; Phương hướng Kinh doanh 2027</title>
 <link rel="preconnect" href="https://hoinghi2026-5a68e-default-rtdb.asia-southeast1.firebasedatabase.app" crossorigin>
@@ -16,6 +17,7 @@
 :root {
   color-scheme: light;
   --blue: #0070b8; --sky: #29a5dd; --yellow: #fff200; --gold: #f5c400; --navy: #00355c;
+  --top: #073866;
   --page: #edf5fb;
   --card: #ffffff; --card-2: #f4f9fd; --border: #ddebf5;
   --text: #0b2236; --text-2: #3f586c; --text-3: #526a7b;
@@ -44,10 +46,11 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+html { background-color: var(--top); }
 body {
   min-height: 100vh; min-height: 100dvh;
   font: 16px/1.5 var(--font); color: var(--text);
-  background: var(--page);
+  background-color: var(--page);
   -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
   overflow-x: hidden;
 }
@@ -59,10 +62,12 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Atmospheric stage + GPU-accelerated idle motion */
+.top-tint { position: fixed; top: 0; left: 0; right: 0; height: 6px; background-color: var(--top); z-index: 20; }
 .banner {
   position: fixed; top: 0; left: 0; right: 0; height: min(56vh, 420px); z-index: 0;
   overflow: hidden; contain: layout paint; pointer-events: none;
-  background: linear-gradient(175deg, #003566 0%, #005fa3 48%, #0e7ec4 76%, var(--page) 100%);
+  background-color: var(--top);
+  background-image: linear-gradient(180deg, var(--top) 0%, #005fa3 50%, #0e7ec4 76%, var(--page) 100%);
 }
 .banner img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%;
@@ -71,7 +76,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 }
 .banner::after {
   content: ""; position: absolute; inset: 0; z-index: 2;
-  background: linear-gradient(180deg, rgba(0,44,88,.45) 0%, rgba(0,82,145,.32) 52%, var(--page) 100%);
+  background: linear-gradient(180deg, var(--top) 0%, rgba(7,56,102,.42) 18%, rgba(0,82,145,.28) 54%, var(--page) 100%);
 }
 .banner-orb { position: absolute; border-radius: 50%; pointer-events: none; z-index: 1; will-change: transform, opacity; }
 .banner-orb.o1 { width: 300px; height: 300px; top: -90px; right: -60px; background: radial-gradient(circle, rgba(255,242,0,.22) 0%, rgba(255,242,0,0) 68%); animation: orb-a 16s ease-in-out infinite alternate; }
@@ -311,6 +316,7 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
 </svg>
 
+<div class="top-tint" aria-hidden="true"></div>
 <div class="banner" aria-hidden="true">
   <picture><source srcset="assets/cover.webp" type="image/webp"><img src="assets/cover.jpg" alt="" decoding="async"></picture>
   <span class="banner-orb o1"></span>
