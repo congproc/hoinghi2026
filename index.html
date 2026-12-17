@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-17-seat-map-6">
+<meta name="build" content="2026-12-17-seat-map-7">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#073866">
@@ -356,7 +356,7 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
   box-shadow: inset 0 0 0 1px var(--border), inset 0 10px 24px var(--m-edge);
 }
 .sm-cam { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: 0 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-.sm-cam > svg { display: block; width: 100%; height: 100%; }
+.sm-cam > svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .sm-fx { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
 .seatmap-wrap::after { /* soft vignette so the zoomed view feels framed */
   content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 16px; pointer-events: none;
@@ -961,7 +961,7 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
   var EMPTY_SEATS = { A20: 1, A21: 1, A22: 1, F19: 1, F20: 1, F21: 1, F22: 1 };
   var FULL_BOX = [-0.35, -0.35, HALL_W + 0.7, HALL_H + 0.7];
   var SEAT_RE = /^(?:([A-F])([1-9]|1\d|2[0-2])|BLĐ([1-5]))$/;
-  var mapState = { seat: null, zoomed: false, timers: [], camT: 0, io: null, fit: null };
+  var mapState = { seat: null, zoomed: false, timers: [], cancelMove: null, io: null, fit: null };
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Performance: the camera moves ONE composited layer (CSS transform, GPU) instead of redrawing the SVG every
   // frame; halo/ring/pin are HTML layers animated on the GPU. Old or slow phones get "lite" mode (set below by
@@ -1040,8 +1040,8 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
         seat(code, p.x, p.y, SEAT_S, SEAT_S, EMPTY_SEATS[code] ? 'em' : (left ? 'co' : 'br'), Math.round(120 + n * 30 + inner * 12));
       }
     });
-    o.push(rect(4.95, 22.2, 4.3, 0.36, 'rx=".18" fill="url(#smGold)"'));
-    o.push(txt(7.1, 22.385, 'BÀN BAN LÃNH ĐẠO', 'sm-small', 'style="fill:#00355c;font-size:.19px"'));
+    o.push(rect(4.95, 22.12, 4.3, 0.46, 'rx=".23" fill="url(#smGold)"'));
+    o.push(txt(7.1, 22.43, 'BÀN BAN LÃNH ĐẠO', 'sm-small', 'style="fill:#00355c;font-size:.19px;dominant-baseline:alphabetic"'));
     LEADER_X.forEach(function (x, i) { seat('BLĐ' + (i + 1), x, LEADER_Y + LEAD_H / 2, LEAD_W, LEAD_H, 'ld', 880 + i * 40); });
     o.push(rect(1.5, HALL_H - 0.28, 3, 0.28, 'rx=".14" class="sm-door"'));
     o.push(txt(3, HALL_H - 0.7, 'CỬA', 'sm-door-t'));
@@ -1085,7 +1085,7 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
   function setView(b) {
     var cam = $('smCam'); if (!cam) return;
     mapState.view = b;
-    cam.querySelector('svg').setAttribute('viewBox', b.map(f).join(' '));
+    cam.querySelector('svg').setAttribute('viewBox', b.join(' '));
     cam.style.transition = 'none'; cam.style.transform = 'none'; cam.style.willChange = 'auto';
     placeFx(b);
   }
@@ -1096,23 +1096,64 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
     var y = Math.min(Math.max(p.y - h * 0.54, FULL_BOX[1]), FULL_BOX[1] + FULL_BOX[3] - h); // a little below centre: room for the pin
     return [x, y, w, h];
   }
-  // A move is one GPU transform from the current view to b (smooth even on old phones); when it ends the
-  // transform is swapped for the equivalent viewBox in the same frame, which re-draws the vector sharp.
+  // Map pixels of SVG view a to the same hall coordinates in view b.
+  function camTransform(a, b) {
+    var va = fitOf(a), vb = fitOf(b), sc = vb.k / va.k;
+    return [sc, 0, 0, sc,
+      (a[0] - b[0]) * vb.k + vb.ox - sc * va.ox,
+      (a[1] - b[1]) * vb.k + vb.oy - sc * va.oy];
+  }
   function moveCam(b, ms, done) {
     var cam = $('smCam'); if (!cam) return;
-    clearTimeout(mapState.camT);
+    var cancel = mapState.cancelMove;
+    var current = cancel && ms ? window.getComputedStyle(cam).transform : '';
+    if (cancel) cancel();
     b = b || FULL_BOX;
-    if (LITE) ms = ms ? Math.min(ms, 650) : 0;
-    var a = mapState.view || FULL_BOX;
-    if (!ms) { setView(b); if (done) done(); return; }
-    var va = fitOf(a), vb = fitOf(b), sc = vb.k / va.k;
-    var tx = (a[0] - b[0]) * vb.k + vb.ox - sc * va.ox, ty = (a[1] - b[1]) * vb.k + vb.oy - sc * va.oy;
-    setView(a);
+    if (LITE && ms) ms = Math.min(ms, 650);
+    var from = mapState.view || FULL_BOX;
+    if (!ms || (!cancel && from === b)) { setView(b); if (done) done(); return; }
+
+    // Draw at the larger zoom during the move and let #seatMap clip the hall.
+    // The camera only needs to shrink that drawing, in either direction.
+    var a = !cancel && fitOf(b).k > fitOf(from).k ? b : from;
+    var end = camTransform(a, b);
+    if (current.indexOf('matrix(') === 0) {
+      var values = current.slice(7, -1).split(',');
+      // A reversal before the first moving frame may already be at its target.
+      if (values.length === 6 && end.every(function (n, i) {
+        return Math.abs(n - Number(values[i])) < (i < 4 ? 0.00001 : 0.01);
+      })) { setView(b); if (done) done(); return; }
+    }
+
+    if (a !== from) setView(a);
+    cam.style.transition = 'none';
     cam.style.willChange = 'transform';
-    void cam.offsetWidth;
-    cam.style.transition = 'transform ' + ms + 'ms cubic-bezier(.65, 0, .25, 1)';
-    cam.style.transform = 'translate(' + f(tx) + 'px,' + f(ty) + 'px) scale(' + f(sc) + ')';
-    mapState.camT = setTimeout(function () { setView(b); if (done) done(); }, ms + 30);
+    cam.style.transform = current || 'matrix(' + camTransform(a, from).join(', ') + ')';
+
+    var frame = 0, timer = 0;
+    function cleanup() {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      cam.removeEventListener('transitionend', onEnd);
+      mapState.cancelMove = null;
+    }
+    function finish() {
+      cleanup();
+      setView(b);
+      if (done) done();
+    }
+    function onEnd(e) {
+      if (e.target === cam && e.propertyName === 'transform') finish();
+    }
+    mapState.cancelMove = cleanup;
+    frame = requestAnimationFrame(function () {
+      frame = requestAnimationFrame(function () {
+        cam.addEventListener('transitionend', onEnd);
+        cam.style.transition = 'transform ' + ms + 'ms cubic-bezier(.65, 0, .25, 1)';
+        cam.style.transform = 'matrix(' + end.join(', ') + ')';
+        timer = setTimeout(finish, ms + 150);
+      });
+    });
   }
   function toggleLabel() {
     $('seatToggle').innerHTML = mapState.zoomed
@@ -1151,6 +1192,7 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
 
   function showSeat(p) {
     stopIntro();
+    if (mapState.cancelMove) mapState.cancelMove();
     var code = normSeat(p.seat);
     $('seatBlock').hidden = !code;
     if (!code) { mapState.seat = null; return; }
@@ -1199,8 +1241,11 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
     clearTimeout(resizeT);
     resizeT = setTimeout(function () { // a Fold opening/closing or rotation: re-fit the current view
       if (!mapState.seat || $('seatBlock').hidden) return;
+      var fit = mapState.fit;
       sizeMap();
-      moveCam(mapState.zoomed ? seatBox(mapState.seat) : null, 0);
+      if (fit.w === mapState.fit.w && fit.h === mapState.fit.h) return;
+      if (mapState.zoomed && mapState.cancelMove) zoomIn(0);
+      else moveCam(mapState.zoomed ? seatBox(mapState.seat) : null, 0);
     }, 120);
   });
 
