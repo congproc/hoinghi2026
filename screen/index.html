@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-14-unified">
+<meta name="build" content="2026-12-17-instant-feed">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -637,8 +637,8 @@ body.idle-cursor .ctl { opacity: 0; }
 (function () {
   'use strict';
   var DEMO = /[?&]demo=1\b/.test(location.search);
-  var POLL_MS = 3000;
-  var SHOW_MS = 6500, SHOW_MS_BUSY = 3400;
+  var POLL_MS = 3000, MIN_MS = 4000;
+  var SHOW_MS = 6500, SHOW_MS_BUSY = 4000; // SHOW_MS_BUSY: per guest while others wait (admin screen/busyMs)
   var FEED_MAX = 12; // upper bound; fitFeed() trims to what physically fits
   var SEGMENTS = 25;
   var $ = function (id) { return document.getElementById(id); };
@@ -732,7 +732,7 @@ body.idle-cursor .ctl { opacity: 0; }
     // render one guest synchronously, with the given unit counts (screenshot runs)
     spot: function (a, n, totals, arr) { unitTotals = totals || unitTotals; unitArr = arr || unitArr; state.feed.unshift({ a: a, n: n }); state.feed = state.feed.slice(0, FEED_MAX); renderFeed(); buildGuest(a, n); } }; // test hook (demo only)
   /* ---------- remote control: Firebase /screen (written by the admin dashboard, firebase/admin.mjs) ----------
-     mode: live | idle | message · msg {kicker,title,sub} · show {first,years,bday,act,word} · showMs (s)
+     mode: live | idle | message · msg {kicker,title,sub} · show {first,years,bday,act,word} · showMs (s) · busyMs (s, per guest while a queue waits)
      idle {kicker,name,sub,conf,gala,hint} · head {title,sub,foot} · hide {<code>:true} · spot {id,at} replay · reload (stamp)
      test {at, p:{id,name,title,…screen fields}} admin Test tab: spotlight anyone (checked in or not), never counted */
   var URL_SHOW = SHOW, CFG = { mode: 'live', hide: {}, idle: {}, msg: {}, head: {} }, cfgFirst = true, cfgReload = 0, cfgSpot = 0, cfgTest = 0, cfgEs = null, cfgRevision = 0, lastCfgEvent = 0;
@@ -744,7 +744,7 @@ body.idle-cursor .ctl { opacity: 0; }
     var old = JSON.stringify([CFG.mode, CFG.msg, CFG.idle]), oldHide = JSON.stringify(CFG.hide);
     CFG = { mode: /^(idle|message)$/.test(c.mode) ? c.mode : 'live', msg: c.msg || {}, idle: c.idle || {}, head: c.head || {}, hide: c.hide || {} };
     if (c.show && typeof c.show === 'object') { SHOW = {}; Object.keys(c.show).forEach(function (k) { if (c.show[k]) SHOW[k] = true; }); } else SHOW = URL_SHOW;
-    var ms = Number(c.showMs); SHOW_MS = ms >= 2 && ms <= 60 ? ms * 1000 : 6500; SHOW_MS_BUSY = Math.min(3400, SHOW_MS);
+    var ms = Number(c.showMs), bs = Number(c.busyMs); SHOW_MS = ms >= 2 && ms <= 60 ? ms * 1000 : 6500; SHOW_MS_BUSY = Math.min(bs >= 2 && bs <= 60 ? bs * 1000 : 4000, SHOW_MS); MIN_MS = SHOW_MS_BUSY;
     $('hdTitle').textContent = txt(CFG.head.title, HEAD0.title).replace(/\s*\|\s*/g, '\n'); $('hdSub').textContent = txt(CFG.head.sub, HEAD0.sub); $('ftText').textContent = txt(CFG.head.foot, HEAD0.foot);
     var rl = Number(c.reload) || 0;
     if (!cfgFirst && rl > cfgReload) { location.reload(); return; }
@@ -826,13 +826,15 @@ body.idle-cursor .ctl { opacity: 0; }
     }
     list.forEach(function (a, i) { if (!seen[a.id]) { seen[a.id] = true; a.n = i + 1; fresh.push(a); } });
     state.totals = totals; state.failures = 0;
-    if (removed) {
-      state.queue = state.queue.filter(function (q) { return now[q.a.id]; });
+    if (removed) state.queue = state.queue.filter(function (q) { return now[q.a.id]; });
+    fresh.forEach(function (a) { if (vis(a)) state.queue.push({ a: a, n: a.n }); });
+    // counts and the "Vừa đến" list update at check-in time; only the big spotlight card takes turns
+    if (removed || fresh.length) {
       state.feed = list.map(function (a, i) { return { a: a, n: i + 1 }; }).filter(function (it) { return vis(it.a); }).reverse().slice(0, FEED_MAX);
-      state.shown = Math.min(state.shown, n); renderFeed();
+      renderFeed();
     }
-    fresh.forEach(function (a) { if (vis(a)) { state.queue.push({ a: a, n: a.n }); } else state.shown = Math.min(state.shown + 1, n); });
-    if (fresh.length) pump(); else renderStats(state.shown);
+    state.shown = n; renderStats(n);
+    if (fresh.length) pump();
     setConn(true); updateQueueNote();
   }
   var pendingReads = {};
@@ -971,7 +973,9 @@ body.idle-cursor .ctl { opacity: 0; }
       if (!state.showing) showIdle();
     } else if (fresh.length) {
       var start = res.from;
-      fresh.forEach(function (a, i) { state.queue.push({ a: a, n: start + i + 1 }); });
+      fresh.forEach(function (a, i) { var it = { a: a, n: start + i + 1 }; state.queue.push(it); state.feed.unshift(it); });
+      state.feed = state.feed.slice(0, FEED_MAX); state.shown = res.arrived;
+      renderFeed(); renderStats(state.shown);
       pump();
     } else {
       renderStats(state.shown);
@@ -983,12 +987,11 @@ body.idle-cursor .ctl { opacity: 0; }
 
   /* ---------- spotlight queue ---------- */
   var spotTimer = null;
-  var nextT = null, shownAt = 0, MIN_MS = 2600; // a new arrival replaces the current guest after at least MIN_MS
+  var nextT = null, shownAt = 0; // a new arrival replaces the current guest after at least MIN_MS (= SHOW_MS_BUSY)
   function pump() {
     if (!state.queue.length) return;
     if (CFG.mode !== 'live') { // idle / message mode: count arrivals and list them, no spotlight
-      while (state.queue.length) { var it = state.queue.shift(); if (it.replay) continue; state.feed.unshift(it); state.shown = Math.min(state.shown + 1, state.totals ? state.totals.arrived : state.shown + 1); }
-      state.feed = state.feed.slice(0, FEED_MAX); renderFeed(); renderStats(state.shown); updateQueueNote(); return;
+      state.queue = []; updateQueueNote(); return; // already counted and listed when they checked in
     }
     if (state.showing) {
       var wait = MIN_MS - (Date.now() - shownAt);
@@ -1003,11 +1006,6 @@ body.idle-cursor .ctl { opacity: 0; }
     state.showing = true; shownAt = Date.now();
     showGuest(item.a, item.n);
     preloadNextPhoto();
-    if (!item.replay) {
-      state.feed.unshift(item); state.feed = state.feed.slice(0, FEED_MAX);
-      state.shown = Math.min(state.shown + 1, state.totals ? state.totals.arrived : state.shown + 1);
-    }
-    renderFeed(); renderStats(state.shown);
     updateQueueNote();
     spotTimer = setTimeout(function () {
       state.showing = false;
