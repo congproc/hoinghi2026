@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-20-ong-ba">
+<meta name="build" content="2026-12-20-unit-wrap">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -541,6 +541,7 @@ body.idle-cursor .ctl { opacity: 0; }
    Same label, same sizes for every guest; two branches only add "&" and a second labelled bar. Two roles = two (title -> unit) pairs. */
 .ginfo .unit-org { font-size: calc(clamp(13px, 1.35vw, 32px) * var(--is, 1)); font-weight: 500; color: var(--ink-2); line-height: 1.25; margin-top: .3vh; }
 .ginfo .unit-places { font-size: calc(clamp(16px, 2vw, 48px) * var(--is, 1)); font-weight: 700; color: var(--ink); line-height: 1.2; }
+.unit-places .nb { white-space: nowrap; }
 .ginfo .amp { color: var(--yellow); margin: 0 .12em; }
 .ginfo .details .uprog .row2 + .row2 { margin-top: .7vh; }
 .ginfo .details .uprog.multi .row2 { display: grid; grid-template-columns: auto 1fr auto; }
@@ -1188,7 +1189,14 @@ body.idle-cursor .ctl { opacity: 0; }
   function wordHtml(a) {
     return SHOW.word && a.word ? '<div class="word">Mô tả năm 2026 của ' + esc(addr(a.gender)) + ': <b>“' + esc(a.word) + '”</b></div>' : '';
   }
-  function placesHtml(part) { return part.places.map(esc).join(' <span class="amp">&amp;</span> '); }
+  // "Tổng Công ty Du lịch Sài Gòn - TNHH Một Thành viên": a long name wraps only after its " - ", never inside a short piece
+  // ("TNHH Một / Thành viên"). A piece longer than 32 characters may still wrap, so nothing overflows the card.
+  function placeHtml(t) {
+    var bits = String(t).split(/\s+-\s+/);
+    if (bits.length < 2) return esc(t);
+    return bits.map(function (b, i) { var h = esc(b) + (i < bits.length - 1 ? ' -' : ''); return b.length <= 32 ? '<span class="nb">' + h + '</span>' : h; }).join(' ');
+  }
+  function placesHtml(part) { return part.places.map(placeHtml).join(' <span class="amp">&amp;</span> '); }
   // the ĐƠN VỊ block: label, "Chi nhánh Lữ hành Saigontourist" (branches only), the place(s), then the bars
   function unitBlockHtml(part, group, bars) {
     return '<div class="details ' + (part.branch ? 'branch' : 'company') + '"><div class="cell unitcell"><div class="k">Đơn vị</div>' +
