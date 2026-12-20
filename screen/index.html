@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-17-instant-feed">
+<meta name="build" content="2026-12-20-ong-ba">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Màn hình chào mừng</title>
@@ -656,7 +656,8 @@ body.idle-cursor .ctl { opacity: 0; }
     });
   }
   // "Anh" for Nam, "Chị" for Nữ, otherwise "Anh/Chị" (capitalised as a sign of respect).
-  function addr(g) { g = String(g || '').trim().toLowerCase(); return g === 'nam' ? 'Anh' : (g === 'nữ' || g === 'nu' ? 'Chị' : 'Anh/Chị'); }
+  // A guest whose Giới tính is set to "Ông" / "Bà" in the admin (senior guests, e.g. Chủ tịch HĐTV Tổng Công ty) is greeted that way.
+  function addr(g) { g = String(g || '').trim().toLowerCase(); return g === 'ông' ? 'Ông' : g === 'bà' ? 'Bà' : g === 'nam' ? 'Anh' : (g === 'nữ' || g === 'nu' ? 'Chị' : 'Anh/Chị'); }
   function pad(n, w) { n = String(n); while (n.length < (w || 2)) n = '0' + n; return n; }
   function hhmm(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function hhmmss(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }

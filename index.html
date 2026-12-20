@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-20-seat-23">
+<meta name="build" content="2026-12-20-ong-ba">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#073866">
@@ -754,7 +754,8 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
     return attempt(0);
   }
   // "Anh" for Nam, "Chị" for Nữ, otherwise "Anh/Chị" (capitalised as a sign of respect).
-  function addr(g) { g = String(g || '').trim().toLowerCase(); return g === 'nam' ? 'Anh' : (g === 'nữ' || g === 'nu' ? 'Chị' : 'Anh/Chị'); }
+  // A guest whose Giới tính is set to "Ông" / "Bà" in the admin (senior guests, e.g. Chủ tịch HĐTV Tổng Công ty) is greeted that way.
+  function addr(g) { g = String(g || '').trim().toLowerCase(); return g === 'ông' ? 'Ông' : g === 'bà' ? 'Bà' : g === 'nam' ? 'Anh' : (g === 'nữ' || g === 'nu' ? 'Chị' : 'Anh/Chị'); }
   function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
   function cleanErr(e) { return String((e && e.message) || e).replace(/^(Exception|Error):\s*/, ''); }
 
