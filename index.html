@@ -959,11 +959,11 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
   var HALL_W = 14.2, HALL_H = 25; // real hall is 28 m deep; the empty strip before the doors is shortened to fit phones
   var ROW_X = { A: 1.19, B: 2.59, C: 3.99, D: 10.19, E: 11.60, F: 12.99 };
   var SEAT_Y0 = 5.86, SEAT_PITCH = 0.6949, N_SEATS = 23, SEAT_S = 0.52; // 23 seats in the span of the old 22 (= drawio.py)
-  var LEADER_X = [5.42, 6.26, 7.10, 7.94, 8.78], LEADER_Y = 22.96, LEAD_W = 0.68, LEAD_H = 0.48;
-  var EMPTY_SEATS = { F1: 1, F2: 1 }; // = empty_seats() in d-day/seating/assign.py
-  var RESERVED_SEATS = { A23: 'Thư ký' }; // = RESERVED in d-day/seating/assign.py (no guest)
+  var LEADER_X = [5.15, 5.93, 6.71, 7.49, 8.27, 9.05], LEADER_Y = 22.96, LEAD_W = 0.66, LEAD_H = 0.48; // 6 seats, centred on the aisle
+  var EMPTY_SEATS = { A22: 1, A23: 1 }; // = empty_seats() in d-day/seating/assign.py
+  var RESERVED_SEATS = { A21: 'Thư ký' }; // = RESERVED in d-day/seating/assign.py (no guest)
   var FULL_BOX = [-0.35, -0.35, HALL_W + 0.7, HALL_H + 0.7];
-  var SEAT_RE = /^(?:([A-F])([1-9]|1\d|2[0-3])|BLĐ([1-5]))$/;
+  var SEAT_RE = /^(?:([A-F])([1-9]|1\d|2[0-3])|BLĐ([1-6]))$/;
   var mapState = { seat: null, zoomed: false, timers: [], cancelMove: null, io: null, fit: null, svg: null, view: null };
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Performance: the camera animates the SVG viewBox (real vector every frame, never half-painted GPU tiles);
@@ -1043,7 +1043,7 @@ label.field-label { display: block; font-weight: 600; font-size: 13.5px; margin-
         seat(code, p.x, p.y, SEAT_S, SEAT_S, EMPTY_SEATS[code] ? 'em' : RESERVED_SEATS[code] ? 'tk' : (left ? 'co' : 'br'), Math.round(120 + n * 30 + inner * 12));
       }
     });
-    o.push(rect(4.95, 22.12, 4.3, 0.46, 'rx=".23" fill="url(#smGold)"'));
+    o.push(rect(4.69, 22.12, 4.82, 0.46, 'rx=".23" fill="url(#smGold)"'));
     o.push(txt(7.1, 22.43, 'BÀN VIP', 'sm-small', 'style="fill:#00355c;font-size:.19px;dominant-baseline:alphabetic"'));
     LEADER_X.forEach(function (x, i) { seat('BLĐ' + (i + 1), x, LEADER_Y + LEAD_H / 2, LEAD_W, LEAD_H, 'ld', 880 + i * 40); });
     o.push(rect(1.5, HALL_H - 0.28, 3, 0.28, 'rx=".14" class="sm-door"'));
